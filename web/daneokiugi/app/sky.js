@@ -211,7 +211,7 @@ const CHEER=['좋아!','맞았어!','최고야!','잘한다!','슝~!','멋져!']
     const oth = []; for (const x of shuffleA(P)) { if (x !== w && x[1] !== w[1] && !oth.some(y => y[1] === x[1])) oth.push(x); if (oth.length === 2) break; }
     G.ans = Math.floor(Math.random() * 3); G.word = w; G.opts = [0, 1, 2].map(i => i === G.ans ? w : oth[i > G.ans ? i - 1 : i] || w);
     setBanner(w[0], w[0].length > 12 ? 36 : w[0].length > 8 ? 46 : 56); const b = $('banner');
-    b.animate([{ transform: 'scale(.6)', opacity: .2 }, { transform: 'scale(1.08)', opacity: 1, offset: .6 }, { transform: 'scale(1)' }], { duration: 320, easing: 'ease-out' });
+    b.animate([{ scale: '.6', opacity: .2 }, { scale: '1.08', opacity: 1, offset: .6 }, { scale: '1', opacity: 1 }], { duration: 320, easing: 'ease-out' });
     if ($('g0').dataset.z !== String(W.zone)) buildGates();
     [0, 1, 2].forEach(i => { const g = $('g' + i), t = G.opts[i][1], s = g.querySelector('.t'); g.className = 'gate'; g.style.opacity = ''; s.textContent = t; s.style.fontSize = (t.length > 9 ? 26 : t.length > 6 ? 32 : t.length > 4 ? 38 : 46) + 'px';
       g.querySelector('.gi').animate([{ transform: 'scale(.4)', opacity: 0 }, { transform: 'scale(1.06)', opacity: 1, offset: .7 }, { transform: 'scale(1)', opacity: 1 }], { duration: 420, delay: i * 70, easing: 'ease-out', fill: 'backwards' }); });
