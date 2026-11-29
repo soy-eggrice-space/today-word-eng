@@ -1,5 +1,5 @@
 (function () {
-  const SND = { ctx: null, bufs: {}, loading: null, cur: '', want: '', src: null, gain: null, fxGain: null, last: {}, MUSIC: 0.42, FX: 0.85, VOL: { vil: 0.04, chal: 0.42 } };
+  const SND = { ctx: null, bufs: {}, loading: null, cur: '', want: '', src: null, gain: null, fxGain: null, last: {}, MUSIC: 0.42, FX: 0.85, VOL: { vil: 0.063, chal: 0.154, sky: 0.289 } };
   const on = k => !(S && S[k === 'm' ? 'noBgm' : 'noSfx']);
   SND.on = on;
   function ctx() {
@@ -14,7 +14,7 @@
       const go = () => {
         const D = window.SND_DATA, c = ctx(); if (!D || !c) return res(false);
         const dec = k => new Promise(ok => { try { const s = atob(D[k]), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); c.decodeAudioData(u.buffer, b => { SND.bufs[k] = b; ok(); }, () => ok()); } catch (e) { ok(); } });
-        dec('fx').then(() => Promise.all([dec('vil'), dec('chal')])).then(() => res(true));
+        dec('fx').then(() => Promise.all([dec('vil'), dec('chal'), dec('sky')])).then(() => res(true));
       };
       if (window.SND_DATA) return go();
       const s = document.createElement('script'); s.src = 'snd_data.js'; s.onload = go; s.onerror = () => res(false); document.head.appendChild(s);
@@ -34,7 +34,7 @@
   }
 
   SND.scene = name => {
-    const want = !on('m') ? '' : (name === 'card' || name === 'quiz' || name === 'chalWin') ? '' : name === 'chalGame' ? 'chal' : 'vil';
+    const want = !on('m') ? '' : (name === 'card' || name === 'quiz' || name === 'chalWin') ? '' : name === 'chalGame' ? 'chal' : name === 'sky' ? (SND.skyOn ? 'sky' : '') : 'vil';
     SND.want = want;
     if (want === SND.cur && (want === '' || SND.src)) return;
     if (!SND.unlocked) return;
@@ -61,7 +61,10 @@
   SND.resume = () => { const c = SND.ctx; if (c && c.state === 'suspended' && !document.hidden) c.resume(); if (SND.unlocked && SND.want && !SND.src) { SND.cur = '__'; SND.scene(R.name); } };
   document.addEventListener('visibilitychange', () => { if (document.hidden) SND.pause(); else SND.resume(); });
 
-  SND.duck = sec => { const c = SND.ctx, g = SND.gain; if (!c || !g) return; const v = SND.VOL[SND.cur] || SND.MUSIC; g.gain.setTargetAtTime(v * 0.25, c.currentTime, 0.05); g.gain.setTargetAtTime(v, c.currentTime + (sec || 1.6), 0.4); };
+  SND.duck = sec => { const c = SND.ctx, g = SND.gain; if (!c || !g) return; const v = SND.VOL[SND.cur] || SND.MUSIC; g.gain.setTargetAtTime(v * 0.45, c.currentTime, 0.05); g.gain.setTargetAtTime(v, c.currentTime + (sec || 1.6), 0.4); };
+  SND.sky = on => { SND.skyOn = !!on; if (R.name === 'sky') SND.scene('sky'); };
+  SND.rate = r => { const c = SND.ctx, s = SND.src; if (c && s) s.playbackRate.setTargetAtTime(r, c.currentTime, 0.8); };
+  SND.vol = k => { const c = SND.ctx, g = SND.gain; if (c && g) g.gain.setTargetAtTime((SND.VOL[SND.cur] || SND.MUSIC) * k, c.currentTime, 0.5); };
   SND.reset = () => { SND.cur = '__'; SND.scene(R.name); };
   window.SND = SND;
 })();

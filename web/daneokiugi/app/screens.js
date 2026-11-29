@@ -2,7 +2,7 @@
 
 const STICKS = ['s_flower', 's_star', 's_heart', 's_sprout', 's_moon', 's_sun', 's_cloud', 's_ribbon', 's_crown', 's_note', 's_rocket', 's_ball', 's_bolt', 's_car'];
 const BOOKNOTE = { starter: '처음 만나는 쉬운 낱말', elem_low: '눈에 보이는 것과 쉬운 동작', elem_high: '저학년 다음에 배우는 낱말', middle_basic: '중학교에서 꼭 쓰는 낱말', middle_adv: '기본 다음에 배우는 낱말', high_basic: '수능에 자주 나오는 낱말', high_adv: '기본 다음에 배우는 어려운 낱말', talk: '일상에서 바로 쓰는 낱말과 표현' };
-const VERSION = '0.1.37';
+const VERSION = '0.1.38';
 function enter(i) { S.cur = i; applyTheme(O().theme); V.cam = null; save(); go('home', {}, { reset: true }); }
 
 SCR.main = {
@@ -162,23 +162,19 @@ ACT.backup = () => { const j = JSON.stringify(S), name = 'daneokiugi-backup-' + 
 ACT.delAsk = () => modal(`<h1>이 마을을 지울까요?</h1><div class="hint" style="font-size:15px">${esc(O().name)}의 마을과 공부 기록이 모두 사라져요. 되돌릴 수 없어요.</div><div class="row"><button type="button" class="btn f2" data-a="close">그대로 둘게요</button><button type="button" class="btn sec f1" data-a="delYes">지우기</button></div>`);
 ACT.delYes = () => { closeModal(true); if (S.keep) delete S.keep[S.cur]; S.owners.splice(S.cur, 1); S.keep = {}; S.cur = -1; save(true); go('main', {}, { reset: true }); };
 
-const PATCH = { v: '0.1.36', date: '11월 27일', items: [
-  ['잘 모르겠어요', '시험에서 ‘잘 모르겠어요’를 누르면 정답과 예문을 보여 준 다음 넘어가요', 'study'],
-  ['음성 파일 받기', '설정에서 단어장마다 음성 파일을 받을 수 있어요. 받아 두면 낱말과 예문을 또렷한 목소리로 읽어 주고, 인터넷이 없어도 돼요. 받지 않으면 내 기기의 내장 음성 목소리가 읽어줘요', 'study'],
-  ['친구들의 부탁', '마을 친구 머리 위에 느낌표가 뜨면 눌러서 부탁을 받아요. 하루 다섯 개까지, 모두 공부 부탁이에요', 'quest'],
-  ['가장 신비한 알', '부탁을 들어줄 때마다 꼭대기 광장의 알이 자라요. 80번이면 가장 신비한 친구가 깨어나 마을에 멋진 효과를 뿌려요', 'egg'],
-  ['부탁 칭호 10개', '칭호에 부탁 묶음이 새로 생겼어요', 'title'],
-  ['공부가 더 편해졌어요', '카드 고르기 문제가 더 자주 나와요. 모르는 문제는 잘 모르겠어요를 누르면 오답노트에 담고 넘어가요', 'study'],
-  ['홈과 문의', '오늘의 단어를 홈 맨 위로 올렸어요. 궁금한 점은 설정에서 인스타그램·쓰레드로 연락 주세요', 'home2']] };
-function pnIcon(k, sz) {
-  const t = TH();
-  return k === 'quest' ? `<span class="qbub qon sm" style="animation:none">!</span>` : k === 'egg' ? eggCell(5, sz * .8) : k === 'title' ? ico(IC.star, sz * .7, 2.6) : k === 'study' ? ico(IC.book, sz * .7, 2.6) : k === 'home2' ? ico(IC.home, sz * .7, 2.6) : k === 'home' ? pic(t.homes[0].k, sz) : k === 'town' ? stk(DT.themes[['dino', 'chara', 'animal'].find(x => x !== O().theme)].fr[0], sz) : k === 'res' ? pic('log', sz) : k === 'rec' ? pic(t.sets[10].recs[0].out, sz) : k === 'mys' ? stk(t.mys[0], sz) : ico(IC.check, sz * .7, 3);
-}
+const PATCH = { v: '0.1.38' };
 function pnModal() {
-  modal(`<div class="row" style="gap:8px;align-items:baseline"><h1 style="margin:0">새로워졌어요</h1><span class="chip ln" style="background:var(--stary);font-size:12.5px">${PATCH.date} · ${PATCH.v}</span></div>
-<div style="display:flex;flex-direction:column;gap:8px">${PATCH.items.map(([h, d, ic], i) => `<div class="row" style="gap:10px;align-items:center;padding:8px 10px;border:2px solid var(--ink);border-radius:16px;background:${i % 2 ? 'var(--paper)' : 'var(--t1)'}"><span style="flex:none;width:44px;height:44px;border-radius:13px;background:var(--paper);border:1.5px solid var(--ink);display:flex;align-items:center;justify-content:center">${pnIcon(ic, 34)}</span><span style="display:flex;flex-direction:column;gap:1px;min-width:0"><span class="d" style="font-size:16px">${h}</span><span style="font-size:12.5px;line-height:1.45;color:var(--sub2)">${d}</span></span></div>`).join('')}</div>
-<button type="button" class="btn" data-a="close">좋아요</button>`, { mid: true });
+  const pilot = SKY.friends()[0];
+  modal(`<span class="chip ln" style="align-self:center;background:var(--stary);font-size:12.5px">새 게임 · ${PATCH.v}</span>
+<h1 style="margin:0;text-align:center;font-size:26px">새 게임이 나왔어요!</h1>
+<div class="dh-p sky" style="height:150px"><i class="cl" style="left:20px;top:14px;width:60px;height:18px"></i><i class="cl" style="left:190px;top:112px;width:80px;height:22px"></i><span class="bn d" style="left:10px;top:54px">apple</span>
+<span class="hop" style="position:absolute;left:62px;top:36px">${SKY.planeSVG(0, pilot, { size: 'width="140" height="70"' })}</span>${['사과', '물'].map((w, i) => `<span class="mc" style="left:204px;top:${12 + i * 46}px">${SKY.GATE(0, i ? '' : 'ok', 60 + i)}<b class="d">${w}</b></span>`).join('')}</div>
+<span class="d" style="font-size:24px;text-align:center">하늘여행</span>
+<div style="margin-top:-8px;text-align:center;font-size:15px;line-height:1.5">친구를 태우고 날면서<br>낱말과 뜻이 같은 구름으로 가요!</div>
+<button type="button" class="btn" data-a="pnGo">해 보러 가기</button>
+<button type="button" class="dh-bk" style="align-self:center;text-decoration:underline" data-a="close">나중에 할게요</button>`, { mid: true });
 }
+ACT.pnGo = () => { closeModal(true); go('chal', {}, { reset: true }); R.stack = [['home', {}]]; };
 ACT.pnShow = () => pnModal();
 function pnCheck() {
   if (S.pnSeen === PATCH.v || S.cur < 0 || $('#ov') || $('#tut')) return;

@@ -315,7 +315,7 @@ const HELP = [
   { t: '자리', d: '친구는 열여섯, 물건은 마흔다섯까지가 알맞아요.<br>넘으면 마을이 붐비니 합쳐 주는 게 좋아요.', a: () => `<div style="width:210px;display:flex;flex-direction:column;gap:10px">${[['친구', 16, 16], ['물건', 34, 45]].map(([n, a, m]) => `<div style="display:flex;flex-direction:column;gap:3px"><div class="row" style="font-size:14px"><span class="sp">${n} 자리</span><span class="d tn">${a} / ${m}</span></div><div class="bar" style="height:10px"><i style="width:${a / m * 100}%;${a >= m - 2 ? 'background:var(--a3)' : ''}"></i></div></div>`).join('')}</div>` },
   { t: '간식과 꾸미기', d: '간식을 다섯 번 주면 친구가 선물을 줘요.<br>꾸며 주면 친구가 칭호를 얻어요.', a: () => frInner({ k: TH().hero, lv: 3, acc: '@s_crown' }, 76, true) + itm('cookie', 46) + `<span class="row" style="gap:3px">${[1, 1, 1, 0, 0].map(x => `<span style="width:13px;height:13px;border-radius:7px;border:1.5px solid var(--ink);background:var(${x ? '--a3' : '--paper'})"></span>`).join('')}</span>` },
   { t: '나무와 돌', d: '쉬는 동안 친구들이 모아 와요. 많이 자란 친구일수록 더 모아요.<br>보금자리는 나무와 돌로 지어요.', a: () => hpic('log', 56) + HPL + hpic('st1', 56) + HAR + hpic(TH().homes[0].k, 76) },
-  { t: '위급상황 도전', d: '하루 세 번, 1분 30초 동안 단어를 맞혀서 천적을 쫓아내요.<br>점수가 높을수록 멋진 트로피를 받아요.', a: () => frInner({ k: TH().hero, lv: 4 }, 66, true) + `<span class="d" style="font-size:22px">!</span>` + stk(ENEMY[O().theme][0], 84) + HAR + stk('tr3', 60) },
+  { t: '마을을 지켜라!', d: '하루 세 번, 1분 30초 동안 단어를 맞혀서 천적을 쫓아내요.<br>점수가 높을수록 멋진 트로피를 받아요.', a: () => frInner({ k: TH().hero, lv: 4 }, 66, true) + `<span class="d" style="font-size:22px">!</span>` + stk(ENEMY[O().theme][0], 84) + HAR + stk('tr3', 60) },
   { t: '도움 카드', d: '별로 사고, 써도 없어지지 않아요.<br>도전을 시작할 때 두 장을 고르면 알아서 써져요. 세 장을 합치면 더 세져요.', a: () => [0, 1, 2].map(() => stk('k_cheer', 46)).join('') + HAR + `<span style="display:flex;flex-direction:column;align-items:center;gap:2px">${stk('k_cheer', 64)}${pips(2, 13)}</span>` },
   { t: '칭호', d: '미션을 해내면 칭호를 얻어서 이름 앞에 붙여요.<br>친구도 꾸미거나 자라면 칭호를 얻어요.', a: () => `<span class="row" style="gap:6px">${tchip('꾸준히 하는', 17)}<span class="d" style="font-size:24px">${esc(O().name)}</span></span>` },
   { t: '마을 여러 개', d: '새 단어장을 시작할 때마다 마을을 하나 더 열 수 있어요.<br>지금 마을을 끝까지 키워도 되고, 마을 이름을 눌러 언제든 오갈 수 있어요.', a: () => `<div class="row" style="gap:10px;justify-content:center;align-items:flex-end">${['dino', 'chara', 'animal'].map(k => `<span style="display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 10px;border-radius:18px;border:2px solid var(--ink);background:${DT.themes[k].col.mainPale}">${stk(DT.themes[k].fr[0], 46)}<span class="d" style="font-size:12.5px;white-space:nowrap">${DT.themes[k].name}</span></span>`).join('')}</div>` },
@@ -345,11 +345,11 @@ const TUTS = { vil: [
   { s: '.tabbar [data-t=chal]', t: '도전!', d: '아래 가운데 도전!을 누르면 하루 세 번, 시간 안에 단어를 맞혀 마을을 지켜요. 점수가 높으면 트로피를 받아요.' },
   { s: '.scr [data-a=vHelp]', t: '언제든 다시', d: '여기 물음표를 누르면 도움말과 이 안내를 다시 볼 수 있어요. 이제 마을을 키워 봐요!' }],
   chal: [
-  { t: '도전!에 온 걸 환영해요', d: '마을에 말썽꾸러기가 나타났어요! 1분 30초 동안 단어를 맞혀서 쫓아내요. 하루에 세 번 할 수 있고, 더 하고 싶으면 상점에서 도전권을 살 수 있어요.' },
-  { s: '.scr [data-tu=tro]', t: '트로피', d: '점수가 높을수록 더 멋진 트로피를 받아서 마을 꼭대기에 세워요. 별도 같이 받아요.' },
-  { s: '.scr [data-tu=team]', t: '친구들과 함께', d: '마을에서 가장 많이 자란 친구 넷이 같이 나가요. 친구를 키울수록 든든해요.' },
-  { s: '.scr [data-a=chalNext]', t: '도움 카드', d: '상점에서 산 카드는 두 장까지 골라 가요. 짝꿍 카드를 같이 고르면 시너지가 생겨요. 쓴 카드는 없어지지 않아요.' },
-  { s: '.scr [data-a=tutChal]', t: '언제든 다시', d: '여기 물음표를 누르면 이 안내를 다시 볼 수 있어요. 이제 도전해 봐요!' }] };
+  { t: '도전!에 온 걸 환영해요', d: '여기에는 게임이 두 개 있어요. 마을을 지켜라!와 하늘여행이에요. 둘 다 하루에 세 번씩 할 수 있어요.' },
+  { s: '.scr [data-tu=team]', t: '마을을 지켜라!', d: '말썽꾸러기가 나타났어요! 1분 30초 동안 낱말을 맞혀서 친구들과 함께 쫓아내요.' },
+  { s: '.scr [data-tu=tro]', t: '트로피', d: '점수가 높을수록 더 멋진 트로피를 받아요. 여기서 지금까지 받은 트로피를 볼 수 있어요.' },
+  { s: '.scr [data-a=skyGo]', t: '하늘여행', d: '친구를 비행기에 태우고, 현수막의 낱말과 뜻이 같은 구름으로 날아가요.' },
+  { s: '.scr [data-a=chalHelp]', t: '언제든 다시', d: '여기 물음표를 누르면 게임마다 자세한 설명을 볼 수 있어요. 이제 도전해 봐요!' }] };
 const TUTF = { vil: 'tutV', chal: 'tutC' };
 function tutShow(i) {
   V.tut = i; const TUT = TUTS[V.tutK || 'vil'], st = TUT[i], app = $('#app'); { const e0 = st.s && document.querySelector(st.s), sc = $('.scr'); if (e0 && sc && sc.contains(e0)) e0.scrollIntoView({ block: 'center' }); } const ar = app.getBoundingClientRect(); let t = $('#tut');
@@ -933,9 +933,11 @@ ${xlCard()}
         return `<button type="button" class="tile kc" style="${ok ? '' : 'opacity:.6'}" data-a="buyHome" data-k="${x.k}" data-i="${i}" data-n="${x.name}">${pic(x.k, 76)}<span style="font-size:15.5px">${x.name}</span><span class="row" style="gap:10px">${pr('log', w, v.res.wood)}${pr('st1', st, v.res.stone)}</span>${own(x.k)}</button>`; }).join('')}</div>
 <div class="card" style="flex-direction:row;align-items:center;gap:10px;background:var(--t1)">${frInner({ k: t.hero, lv: 4 }, 46, true)}<span style="font-size:14px;line-height:1.5">나무와 돌은 별로 살 수 없어요.<br>친구를 키우면 더 빨리 모여요</span></div>`;
     } else if (tab === 'card') {
-      body = `<div class="row" style="align-items:baseline"><h2 class="sp" style="font-size:18px">도전권</h2><span class="sub">가진 도전권 ${v.chalT || 0}장</span></div><div class="hint" style="margin-top:-4px">도전은 하루 세 번 그냥 할 수 있어요.<br>더 하고 싶을 때 쓰고, 날이 바뀌어도 남아요</div>
+      body = `<div class="row" style="align-items:baseline"><h2 class="sp" style="font-size:18px">도전권</h2><span class="sub">가진 도전권 ${v.chalT || 0}장</span></div><div class="hint" style="margin-top:-4px">마을을 지켜라!는 하루 세 번 그냥 할 수 있어요.<br>더 하고 싶을 때 쓰고, 날이 바뀌어도 남아요</div>
 <div class="grid3">${CHAL_TIX.map(([n, p]) => `<button type="button" class="tile kc" style="gap:3px;padding:10px 4px 12px${inf || o.stars >= p ? '' : ';opacity:.6'}" data-a="chalBuy" data-n="${n}">${stk(ENEMY[o.theme][0], 50)}<span class="d" style="font-size:15.5px;white-space:nowrap">도전 ${n}회권</span><span class="price">${stk('s_star', 20)}${p}</span></button>`).join('')}</div>
-<h2 style="font-size:18px;margin-top:4px">도움 카드</h2><div class="hint" style="margin-top:-4px">위급상황 도전에서 친구들이 도와주는 카드예요.<br>한 번 사면 없어지지 않고, 같은 카드 세 장을 합치면 더 세져요</div>
+<div class="row" style="align-items:baseline;margin-top:4px"><h2 class="sp" style="font-size:18px">탑승권</h2><span class="sub">가진 탑승권 ${SKY.tix()}장</span></div><div class="hint" style="margin-top:-4px">하늘여행도 하루 세 번은 그냥 날 수 있어요.<br>더 날고 싶을 때 쓰고, 날이 바뀌어도 남아요</div>
+<div class="grid3">${SKY.TIX.map(([n, p]) => `<button type="button" class="tile kc" style="gap:3px;padding:10px 4px 12px${inf || o.stars >= p ? '' : ';opacity:.6'}" data-a="skyBuy" data-n="${n}"><span style="height:50px;display:flex;align-items:center">${SKY.planeSVG(0, null, { size: 'width="72" height="36"' })}</span><span class="d" style="font-size:15.5px;white-space:nowrap">탑승권 ${n}장</span><span class="price">${stk('s_star', 20)}${p}</span></button>`).join('')}</div>
+<h2 style="font-size:18px;margin-top:4px">도움 카드</h2><div class="hint" style="margin-top:-4px">마을을 지켜라!에서 친구들이 도와주는 카드예요.<br>한 번 사면 없어지지 않고, 같은 카드 세 장을 합치면 더 세져요</div>
 <div class="grid2">${CARDS.map(c => { const n = [1, 2, 3].reduce((a, g) => a + (v.cards[c.k + ':' + g] || 0), 0);
         return `<button type="button" class="tile kc" style="gap:3px;padding:10px 6px 13px" data-a="buyCard" data-k="${c.k}">${stk(c.k, 66)}<span class="d" style="font-size:15.5px">${c.n}</span><span style="font-size:12px;line-height:1.35;color:var(--sub2);min-height:32px">${c.e(c.v[0])}</span><span class="price">${stk('s_star', 20)}${c.p}</span>${n ? `<span class="cnt tn">×${n}</span>` : ''}</button>`; }).join('')}</div>
 <button type="button" class="btn sec" data-a="go" data-s="cards">가진 카드 보기 · 합치기</button>`;

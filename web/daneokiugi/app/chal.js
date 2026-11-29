@@ -73,7 +73,7 @@ SCR.cards = {
       : `<div class="card" style="flex-direction:row;align-items:center;gap:10px;background:var(--t1)"><span class="row" style="gap:0">${stk('k_cheer', 34)}${stk('k_cheer', 34)}${stk('k_cheer', 34)}</span><span style="font-size:13.5px;line-height:1.45">같은 카드 세 장을 합치면 한 단계 올라가요.<br>3단계까지 있어요</span></div>`;
     const can = list.some(x => x.n >= 3 && x.g < 3);
     return `<div class="scr">${topbar('도움 카드', starPill())}${head}
-<div class="hint">카드는 한 번 사면 없어지지 않아요. 위급상황 도전을 시작할 때 두 장을 골라요</div>
+<div class="hint">카드는 한 번 사면 없어지지 않아요. 마을을 지켜라!를 시작할 때 두 장을 골라요</div>
 ${list.length ? `<div class="grid2" style="grid-template-columns:repeat(4,minmax(0,1fr));gap:8px">${list.map(x => cardTile(x, x.id === p.sel ? ' on' : (x.n >= 3 && x.g < 3 ? '' : ' dimc'), `data-a="cardSel" data-id="${x.id}"`)).join('')}</div>` : `<div class="card" style="align-items:center;padding:26px 14px;border-style:dashed;background:transparent"><span class="sub">아직 카드가 없어요. 상점에서 살 수 있어요</span></div>`}
 ${p.info ? `<div class="card" style="padding:10px 12px;gap:2px"><span class="d" style="font-size:16px">${CARD[p.info.k].n} ${p.info.g}단계</span><span class="sub">${CARD[p.info.k].e(CARD[p.info.k].v[p.info.g - 1])}</span></div>` : ''}
 <div class="row mta" style="gap:8px"><button type="button" class="btn sec f1" style="font-size:16px" data-a="cardMergeAll" ${can ? '' : 'disabled'}>모두 합치기</button><button type="button" class="btn" style="flex:1.4 1 0" data-a="cardMerge" ${sel ? '' : 'disabled'}>합치기</button></div>
@@ -106,28 +106,96 @@ function troTrack(score) {
   return `<div style="position:relative;flex:1 1 0;height:10px;border-radius:5px;background:var(--track);margin:16px 14px 0 0"><div style="width:${Math.min(100, pos * 100).toFixed(1)}%;height:100%;border-radius:5px;background:var(--main)"></div>${TROPHY.map(([k, , t], i) => `<span style="position:absolute;left:${((i + 1) / n * 100).toFixed(1)}%;top:-17px;margin-left:-13px;opacity:${score >= t ? 1 : .45}">${stk(k, 26)}</span>`).join('')}</div>`;
 }
 const troIdx = score => { let i = -1; TROPHY.forEach(([, , n], j) => { if (score >= n) i = j; }); return i; };
+
+const ctro = (i, sz, dim) => SKY.tfx(DT.art[TROPHY[i][0]], i, sz, dim);
+function troBar(n, need, art, best, unit, name) {
+  let pos = 0; for (let i = 0; i < n; i++) { const a = i ? need(i - 1) : 0, b = need(i); if (best >= b) pos = (i + 1) / n; else { pos = (i + (best - a) / (b - a)) / n; break; } }
+  let nx = -1; for (let i = 0; i < n; i++) if (best < need(i)) { nx = i; break; }
+  return `<div class="dg-t"><div class="dg-bar"><div class="trk"><i style="width:${(pos * 100).toFixed(1)}%"></i></div>${Array.from({ length: n }, (_, i) => `<span style="left:${((i + 1) / n * 100).toFixed(1)}%">${art(i, 30, best < need(i))}</span>`).join('')}</div>
+<div class="dg-num"><b class="d tn">${best.toLocaleString()}${unit}</b><small>${nx < 0 ? '다 모았어요' : `${name(nx)}까지 ${(need(nx) - best).toLocaleString()}${unit}`}</small></div></div>`;
+}
 SCR.chal = {
   view() {
-    const o = O(), [ek, en] = ENEMY[o.theme], fs = friends().slice().sort((a, b) => (b.lv || 1) - (a.lv || 1)).slice(0, 4), left = chalLeft(), free = chalFree(), tix = o.inf ? 0 : chalTix(), open = chalOpen(), seen = seenAll(o);
-    const pos = [[14, 104, 66], [82, 128, 56], [138, 144, 50], [22, 46, 46]];
-    const ok = open && fs.length && left > 0;
-    const tag = (t, c) => `<span class="d" style="padding:2px 11px 4px;border-radius:13px;border:2px solid var(--ink);background:var(${c});font-size:14px;white-space:nowrap">${t}</span>`;
-    const fr = DT.themes[o.theme].fr, soon = (ks, bg, dot) => `<div class="card csoon" style="background:var(${bg})"><div class="cs-pic">${ks.map((k, i) => `<span style="left:${i * 36}px;top:${[8, 0, 10][i]}px;transform:rotate(${[-8, 0, 8][i]}deg);z-index:${i === 1 ? 2 : 1}">${stk(k, 60, '', true)}</span>`).join('')}</div><div class="f1" style="display:flex;flex-direction:column;gap:2px;align-items:flex-start"><span class="d cs-t" style="background:var(${dot})">COMING SOON</span><span style="font-size:13.5px;color:var(--sub2)">새 게임을 준비하고 있어요</span></div><span class="cs-sp" style="left:8px;top:6px;width:16px;height:16px">${spark(16, 0, 0)}</span><span class="cs-sp" style="right:12px;top:8px;width:13px;height:13px">${spark(13, 0, 0)}</span></div>`;
+    const o = O(), v = o.vil, [ek, en] = ENEMY[o.theme], fs = friends().slice().sort((a, b) => (b.lv || 1) - (a.lv || 1)).slice(0, 3), left = chalLeft(), free = chalFree(), tix = o.inf ? 0 : chalTix(), open = chalOpen(), seen = seenAll(o);
+    const sFree = SKY.free(), sTix = o.inf ? 0 : SKY.tix(), sLeft = SKY.left(), sv2 = SKY.v(), pilot = SKY.friends()[0];
+    const tag = (t, c) => `<span class="d dg-tg" style="background:var(${c})">${t}</span>`;
+    const st = (fr, tx, nm) => !open ? '잠겨 있어요' : o.inf ? '무한모드' : fr ? `오늘 3번 중 ${4 - fr}번째` : tx ? `${nm} ${tx}장 남았어요` : '오늘 세 번 완료';
+    const dim = open ? '' : 'filter:saturate(.3);opacity:.75';
+    const fr = DT.themes[o.theme].fr, lock = `${ico(IC.lock, 16, 2.6)}<span style="margin-left:6px">잠겨 있어요</span>`;
+    const soon = `<div class="card csoon" style="background:var(--t2)"><div class="cs-pic" style="width:104px;height:56px">${fr.slice(3, 6).map((k, i) => `<span style="left:${i * 28}px;top:${[6, 0, 8][i]}px;transform:rotate(${[-8, 0, 8][i]}deg);z-index:${i === 1 ? 2 : 1}">${stk(k, 46, '', true)}</span>`).join('')}</div><div class="f1" style="display:flex;flex-direction:column;gap:2px;align-items:flex-start"><span class="d cs-t" style="background:var(--a2);font-size:15px">COMING SOON</span><span style="font-size:13px;color:var(--sub2)">세 번째 게임을 준비하고 있어요</span></div></div>`;
     return `<div class="scr" style="gap:10px;background:var(--t3)">
-<div class="row" style="gap:8px"><h1 style="white-space:nowrap;margin-right:auto">도전!</h1><button type="button" class="ibtn rd d" style="width:40px;height:40px;font-size:19px" data-a="tutChal" aria-label="도전 안내 다시 보기">?</button><span style="font-size:14px;color:var(--sub2)">${!open ? '아직 잠겨 있어요' : o.inf ? '무한모드 · 계속 할 수 있어요' : free ? `오늘 세 번 중 ${4 - free}번째` : tix ? `도전권 ${tix}장 남았어요` : '오늘은 세 번 다 했어요'}</span></div>
-<div class="card" data-tu="tro" style="gap:6px;padding:12px 6px"><span style="font-size:13px;color:var(--sub2);text-align:center">점수가 높을수록 더 멋진 트로피를 받아요${o.vil.bestScore ? ` · 가장 높은 점수 ${o.vil.bestScore}점` : ''}</span>${troRow(34)}</div>
-<div class="card cgame" data-tu="team"><div class="row" style="gap:8px;justify-content:flex-start">${tag('위급상황', '--a3')}${open ? tag(left ? '지금 할 수 있어요' : '오늘 세 번 완료', left ? '--y' : '--paper') : `<span class="row d" style="gap:4px;padding:2px 10px 4px;border-radius:13px;border:2px solid var(--ink);background:var(--paper);font-size:14px">${ico(IC.lock, 14, 2.6)}잠김</span>`}</div>
-<div class="field" style="${open ? '' : 'filter:saturate(.3);opacity:.75'}"><span style="position:absolute;left:160px;top:4px" class="${open ? 'hop' : ''}">${stk(ek, 150)}</span><span class="d" style="position:absolute;left:142px;top:8px;font-size:36px;transform:rotate(-14deg)">!</span>
-${fs.map((f, i) => `<span style="position:absolute;left:${pos[i][0]}px;top:${pos[i][1]}px">${frInner(Object.assign({}, f, { seat: null }), pos[i][2], true)}</span>`).join('')}</div>
-<div style="display:flex;flex-direction:column;gap:2px;align-items:center;text-align:center"><span class="d" style="font-size:21px;line-height:1.3">${josa(en, '이', '가')} 나타났어요!</span><span style="font-size:14px;line-height:1.5;color:var(--sub2)">1분 30초 동안 단어를 맞혀서 친구들과 함께 쫓아내요</span></div>
-${open ? (fs.length ? '' : '<div class="hint" style="text-align:center">마을에 친구가 있어야 도전할 수 있어요. 알 상자를 열어 봐요</div>') : `<div style="display:flex;flex-direction:column;gap:5px"><div class="row" style="gap:10px"><div class="bar f1" style="height:10px"><i style="width:${Math.min(100, seen / CHAL_NEED * 100).toFixed(0)}%"></i></div><span class="tn" style="font-size:13.5px;white-space:nowrap">${seen} / ${CHAL_NEED}</span></div><span class="sub" style="text-align:center;font-size:13.5px">단어 ${CHAL_NEED}개를 만나면 열려요 · ${CHAL_NEED - seen}개 남았어요</span></div>`}
-${open && fs.length && !left ? `<div class="hint" style="text-align:center;font-size:15px;color:var(--ink)">오늘 세 번을 다 했어요.<br>상점에서 도전권을 더 사세요</div><button type="button" class="btn" data-a="chalShop">상점으로 가기</button>` : `<button type="button" class="btn" data-a="chalNext" ${ok ? '' : 'disabled'}>${!open ? `${ico(IC.lock, 18, 2.6)}<span style="margin-left:6px">단어 ${CHAL_NEED}개를 만나면 열려요</span>` : !free && tix ? (cardList().length ? '도전권으로 도전 · 카드 고르기' : '도전권으로 도전') : cardList().length ? '카드 고르기' : '도전 시작'}</button>`}
-${open ? `<div class="row" style="gap:8px;font-size:13.5px;color:var(--sub2)"><span>하루 세 번은 그냥 할 수 있어요 · 도전권 ${tix}장</span><button type="button" class="chip ln d" style="height:34px;padding:0 12px;border-radius:17px;border-width:2px;font-size:14px;background:var(--paper);white-space:nowrap" data-a="chalShop">상점에서 사기</button></div>` : ''}</div>
-${soon(fr.slice(0, 3), '--t0', '--a0')}${soon(fr.slice(3, 6), '--t2', '--a2')}</div>${tabbar('chal')}`;
+<div class="row" style="gap:8px"><h1 style="white-space:nowrap;margin-right:auto">도전!</h1><span style="font-size:13.5px;color:var(--sub2)">${open ? '게임 두 개 · 하루 세 번씩' : '아직 잠겨 있어요'}</span><button type="button" class="ibtn rd d" style="width:40px;height:40px;font-size:19px" data-a="chalHelp" aria-label="도전 도움말">?</button></div>
+${open ? '' : `<div class="card" style="gap:5px;padding:10px 14px"><div class="row" style="gap:10px"><div class="bar f1" style="height:10px"><i style="width:${Math.min(100, seen / CHAL_NEED * 100).toFixed(0)}%"></i></div><span class="tn" style="font-size:13.5px;white-space:nowrap">${seen} / ${CHAL_NEED}</span></div><span class="sub" style="text-align:center;font-size:13.5px">단어 ${CHAL_NEED}개를 만나면 열려요 · ${CHAL_NEED - seen}개 남았어요</span></div>`}
+<div class="card dgame" data-tu="team"><div class="dg-h"><b class="d dg-n">마을을 지켜라!</b>${tag('1분 30초', '--a3')}<span class="st">${st(free, tix, '도전권')}</span></div>
+<div class="field dg-s" style="${dim}"><span class="${open ? 'hop' : ''}" style="position:absolute;right:26px;top:2px">${stk(ek, 88)}</span><span class="d" style="position:absolute;right:112px;top:4px;font-size:28px;transform:rotate(-14deg)">!</span>
+${fs.map((f, i) => `<span style="position:absolute;left:${[10, 62, 108][i]}px;bottom:${[4, 10, 6][i]}px">${frInner(Object.assign({}, f, { seat: null }), [54, 46, 42][i], true)}</span>`).join('')}<span class="d dg-bub">${josa(en, '이', '가')} 나타났어요!</span></div>
+<div data-tu="tro">${troBar(TROPHY.length, i => TROPHY[i][2], ctro, v.bestScore || 0, '점', i => TROPHY[i][1].replace(' 트로피', ''))}</div>
+${open && !fs.length ? '<div class="hint" style="text-align:center;font-size:13px">마을에 친구가 있어야 해요. 알 상자를 열어 봐요</div>' : ''}
+<div class="dg-b">${open && fs.length && !left ? `<button type="button" class="btn f1" data-a="chalShop">상점에서 도전권 사기</button>` : `<button type="button" class="btn f1" data-a="chalNext" ${open && fs.length && left > 0 ? '' : 'disabled'}>${!open ? lock : !free && tix ? '도전권으로 시작' : cardList().length ? '카드 고르기' : '도전 시작'}</button>`}${open ? `<button type="button" class="dg-chip" data-a="chalShop">도전권 ${tix}장</button>` : ''}</div></div>
+<div class="card dgame"><div class="dg-h"><b class="d dg-n">하늘여행</b>${tag('새 게임', '--y')}<span class="st">${st(sFree, sTix, '탑승권')}</span></div>
+<div class="field dg-s sky" style="${dim}"><i class="cl" style="left:150px;top:10px;width:46px;height:14px"></i><i class="cl" style="left:12px;top:66px;width:60px;height:18px"></i>
+${['사과', '물', '학교'].map((w, i) => `<span class="mc" style="left:${[214, 234, 214][i]}px;top:${[0, 29, 58][i]}px">${SKY.GATE(0, '', 90 + i)}<b class="d">${w}</b></span>`).join('')}
+<span class="bn d" style="left:6px;top:24px">apple</span><svg style="position:absolute;left:70px;top:34px" width="22" height="10"><path d="M0 5 Q11 0 22 5" fill="none" stroke="${INK}" stroke-width="2"/></svg>
+<span class="pl">${SKY.planeSVG(0, pilot, { size: 'width="124" height="62"' })}</span></div>
+${troBar(SKY.TRO.length, i => SKY.TRO[i][0], SKY.ftro, sv2.skyBest || 0, '개', i => SKY.TRO[i][1])}
+<div class="dg-b">${open && !sLeft ? `<button type="button" class="btn f1" data-a="skyShop">상점에서 탑승권 사기</button>` : `<button type="button" class="btn f1" data-a="skyGo" ${open ? '' : 'disabled'}>${open ? (!sFree && sTix ? '탑승권으로 떠나기' : '하늘여행 떠나기') : lock}</button>`}${open ? `<button type="button" class="dg-chip" data-a="skyShop">탑승권 ${sTix}장</button>` : ''}</div></div>
+${soon}</div>${tabbar('chal')}`;
   },
   after() { if (chalOpen() && !O().tutC && !window.NO_TUT && !$('#ov')) return tutStart('chal'); afterChecks(); }
 };
-ACT.tutChal = () => tutStart('chal');
+
+const DHELP = {
+  chal: { n: '마을을 지켜라!', one: '1분 30초 동안 낱말을 맞혀 말썽꾸러기를 쫓아내요', c: '--a3', pages: [
+    ['어떻게 해요?', '마을에 말썽꾸러기가 나타났어요! 1분 30초 동안 낱말 문제를 맞혀서 쫓아내요. 영어를 보고 뜻을 고르거나, 뜻을 보고 영어를 골라요.', 'enemy'],
+    ['점수', '맞히면 10점, 이어서 맞히면 더 많이, 빨리 맞히면 5점을 더 받아요. 틀리면 3점이 줄어요. 맞힐 때마다 낱말을 읽어 줘요.', 'score'],
+    ['친구들과 함께', '마을에서 가장 많이 자란 친구들이 같이 나가요. 친구를 키울수록 점수가 커져요.', 'team'],
+    ['도움 카드', '상점에서 산 카드를 두 장까지 골라 가요. 짝꿍 카드를 같이 고르면 시너지가 생겨요. 쓴 카드는 없어지지 않아요.', 'card'],
+    ['트로피', '100점부터 트로피를 받고, 1,200점이면 별빛 트로피예요. 받은 트로피는 마을 꼭대기에 세워요.', 'ctro'],
+    ['하루 세 번', '하루에 세 번은 그냥 할 수 있어요. 더 하고 싶으면 상점에서 별로 도전권을 사요.', 'tix']] },
+  sky: { n: '하늘여행', one: '친구를 태우고 뜻이 같은 구름으로 날아가요', c: '--a2', pages: [
+    ['어떻게 해요?', '마을 친구를 조종사로 태우고 하늘을 날아요. 현수막에 적힌 낱말과 뜻이 같은 구름으로 가면 돼요. 지금 단어장에서 이미 만난 낱말이 나와요.', 'fly'],
+    ['조종하기', '가고 싶은 줄(위·가운데·아래)을 누르거나 위아래로 밀어요. 비행기가 있는 줄의 구름이 반짝여요. 화면을 가로로 돌리면 더 크게 보여요.', 'ctrl'],
+    ['하트', '하트 세 개로 출발해요. 틀리면 하나가 줄고 정답을 알려 줘요. 10번 이어서 맞히면 하나를 돌려받아요. 하트가 다 없어지면 여행이 끝나요.', 'heart'],
+    ['하늘이 바뀌어요', '10개 맞힐 때마다 노을, 밤하늘, 우주, 은하수로 바뀌고 비행기도 변신해요. 새 하늘에 처음 들어가면 물건 상자를 받아요.', 'zone'],
+    ['보상', '맞힌 2개마다 별 1개(한 번에 10개까지), 많이 맞힐수록 멋진 비행 트로피를 받아요. 틀린 낱말은 오답노트에 담겨요.', 'ftro'],
+    ['하루 세 번', '하루에 세 번은 그냥 할 수 있어요. 더 하고 싶으면 상점에서 별로 탑승권을 사요.', 'tix2']] } };
+function dhPic(k) {
+  const o = O(), fr = DT.themes[o.theme].fr, [ek] = ENEMY[o.theme], pilot = SKY.friends()[0], chip = (t, bg) => `<span class="dh-c d" style="background:${bg || 'var(--paper)'}">${t}</span>`;
+  const tk = n => [0, 1, 2].map(i => `<i class="dh-tk${i ? '' : ' used'}"></i>`).join('') + chip('+ ' + n);
+  switch (k) {
+    case 'enemy': return `<div class="dh-p" style="background:var(--field)"><span class="hop" style="position:absolute;right:26px;top:8px">${stk(ek, 100)}</span>${fr.slice(0, 3).map((f, i) => `<span style="position:absolute;left:${[14, 66, 112][i]}px;bottom:8px">${stk(f, [58, 50, 44][i], '', true)}</span>`).join('')}<span class="dh-c d" style="position:absolute;left:10px;top:10px">1:30</span></div>`;
+    case 'score': return `<div class="dh-p col" style="background:var(--field)"><div class="dh-q d">apple</div><div class="dh-r">${chip('사과', 'var(--mainLt)')}${chip('물')}${chip('학교')}${chip('강')}</div><div class="dh-r">${chip('+10', 'var(--y)')}${chip('빨리 +5', 'var(--y)')}${chip('틀리면 -3', 'var(--t3)')}</div></div>`;
+    case 'team': return `<div class="dh-p row" style="background:var(--mainPale);gap:14px;align-items:flex-end;padding-bottom:12px">${fr.slice(0, 4).map((f, i) => frInner({ k: f, lv: 5 - i }, 56, true)).join('')}</div>`;
+    case 'card': return `<div class="dh-p row" style="background:var(--t1);gap:16px">${['k_bolt', 'k_shield'].map((c, i) => `<span class="dh-card" style="transform:rotate(${i ? 6 : -8}deg)">${stk(c, 50)}<b class="d">${CARD[c].n.replace(' 카드', '')}</b></span>`).join('')}${chip('시너지!', 'var(--y)')}</div>`;
+    case 'ctro': return `<div class="dh-p row" style="background:var(--t1)">${[0, 2, 4, 6].map(i => ctro(i, i === 6 ? 74 : 58)).join('')}</div>`;
+    case 'ftro': return `<div class="dh-p row" style="background:var(--t2)">${[0, 2, 4, 6].map(i => SKY.ftro(i, i === 6 ? 74 : 58)).join('')}</div>`;
+    case 'tix': return `<div class="dh-p row" style="background:var(--t2)">${tk('도전권')}</div>`;
+    case 'tix2': return `<div class="dh-p row" style="background:var(--t2)">${tk('탑승권')}</div>`;
+    case 'fly': return `<div class="dh-p sky"><span class="bn d" style="left:8px;top:40px">apple</span><span style="position:absolute;left:84px;top:26px">${SKY.planeSVG(0, pilot, { size: 'width="120" height="60"' })}</span>${['사과', '물', '학교'].map((w, i) => `<span class="mc" style="left:206px;top:${4 + i * 38}px">${SKY.GATE(0, i ? '' : 'ok', 70 + i)}<b class="d">${w}</b></span>`).join('')}</div>`;
+    case 'ctrl': return `<div class="dh-p sky"><span style="position:absolute;left:20px;top:8px">${SKY.planeSVG(1, pilot, { size: 'width="120" height="60"' })}</span>${chip('누르기').replace('class="', 'style="position:absolute;right:12px;top:14px" class="')}${chip('위아래로 밀기').replace('class="', 'style="position:absolute;right:12px;top:48px" class="')}<span class="mc sel" style="left:150px;top:82px">${SKY.GATE(0, '', 80)}<b class="d">물</b></span></div>`;
+    case 'heart': return `<div class="dh-p row" style="background:var(--t3)">${[1, 1, 0].map(on => `<span style="width:46px;height:46px">${SKY.HEART(on)}</span>`).join('')}${chip('10번 연속 = 하트 +1')}</div>`;
+    case 'zone': return `<div class="dh-p dh-z">${[0, 1, 2, 3, 4].map(i => `<span style="background:${SKY.ZONES[i].sky}">${SKY.planeSVG(i, null, { size: 'width="56" height="28"' })}</span>`).join('')}</div>`;
+  }
+  return '';
+}
+ACT.chalHelp = () => {
+  const o = O(), [ek] = ENEMY[o.theme];
+  const row = (g, pic) => `<button type="button" class="dh-g" data-a="chalHelpG" data-g="${g}"><span class="dh-i${g === 'sky' ? ' sky' : ''}">${pic}</span><span class="dh-t"><b class="d">${DHELP[g].n}</b><small>${DHELP[g].one}</small></span><i>›</i></button>`;
+  modal(`<h1 style="margin:0">도전! 도움말</h1><div class="sub" style="margin-top:-6px">어떤 게임이 궁금해요?</div>
+${row('chal', stk(ek, 58))}${row('sky', SKY.planeSVG(0, SKY.friends()[0], { size: 'width="74" height="37"' }))}
+<div class="dh-g off"><span class="dh-i d" style="background:var(--t2);font-size:24px">?</span><span class="dh-t"><b class="d">COMING SOON</b><small>세 번째 게임을 준비하고 있어요</small></span></div>
+<div class="row" style="gap:8px"><button type="button" class="btn sec sm f1" data-a="tutChal">처음 안내 보기</button><button type="button" class="btn sm f1" data-a="close">닫기</button></div>`, { mid: true, key: 'dhelp' });
+};
+function dhPage(g, p) {
+  const H = DHELP[g], P = H.pages[p], last = p === H.pages.length - 1;
+  modal(`<div class="row" style="gap:8px"><button type="button" class="dh-bk d" data-a="chalHelp">‹ 게임 고르기</button><span class="d dg-tg" style="margin-left:auto;background:var(${H.c})">${H.n}</span></div>
+${dhPic(P[2])}<span class="d" style="font-size:20px">${P[0]}</span><div style="font-size:14.5px;line-height:1.6;min-height:92px;margin-top:-4px">${P[1]}</div>
+<div class="dh-dots">${H.pages.map((_, i) => `<i class="${i === p ? 'on' : ''}"></i>`).join('')}</div>
+<div class="row" style="gap:8px">${p ? `<button type="button" class="btn sec" style="flex:none;width:86px" data-a="chalHelpP" data-g="${g}" data-p="${p - 1}">이전</button>` : ''}<button type="button" class="btn f1" data-a="${last ? 'close' : 'chalHelpP'}" data-g="${g}" data-p="${p + 1}">${last ? '알겠어요' : '다음'}</button></div>`, { mid: true, key: 'dhelp' });
+}
+ACT.chalHelpG = d => dhPage(d.g, 0);
+ACT.chalHelpP = d => dhPage(d.g, +d.p);
+ACT.tutChal = () => { closeModal(true); tutStart('chal'); };
 
 ACT.chalShop = () => { V.shopTab = 'card'; go('shop'); };
 ACT.chalBuy = d => { const it = CHAL_TIX.find(x => x[0] === +d.n); if (!it || !pay(it[1])) return; const v = O().vil; v.chalT = (v.chalT || 0) + it[0]; save(); SND.fx('pop'); render(); toast(`도전 ${it[0]}회권을 샀어요 · 모두 ${v.chalT}장`); };
@@ -255,7 +323,7 @@ function chalGain(viaBolt) {
 ACT.cans = d => {
   const g = CG, q = g.q, i = +d.i; if (!g || g.lock || g.over || q.dis.includes(i)) return;
   g.n++;
-  if (i === q.ans) { chalGain(false); SND.fx(g.streak >= 3 ? 'combo' : 'hit'); g.fx = 'hit'; vib(12); g.mark = { pick: i }; g.lock = true; render(); return setTimeout(() => { if (CG === g && !g.over) { g.plus = ''; chalQ(); chalPaint(); } }, 420); }
+  if (i === q.ans) { chalGain(false); SND.fx(g.streak >= 3 ? 'combo' : 'hit'); { const w0 = q.w[0]; setTimeout(() => { if (CG === g && !g.over) { speak(w0, RATE[O().speed]); SND.duck(1.1); } }, 150); } g.fx = 'hit'; vib(12); g.mark = { pick: i }; g.lock = true; render(); return setTimeout(() => { if (CG === g && !g.over) { g.plus = ''; chalQ(); chalPaint(); } }, 420); }
   vib(50); g.plus = ''; chalWrong(q);
   if (g.retry > 0) { g.retry--; q.dis.push(i); g.say = '다시 카드! 한 번 더'; return render(); }
   if (g.bolt > 0) { g.bolt--; chalGain(true); SND.fx('hit'); g.fx = 'hit'; g.say = '번개! 맞힌 걸로 해요'; }
