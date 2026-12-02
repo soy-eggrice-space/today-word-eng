@@ -197,6 +197,89 @@ public class MainActivity extends Activity {
     }
 
     private class Bridge {
+        private final String PACK_URL = "https://oneulgongbu-6nu.pages.dev/vp/";
+
+        private File packRoot() { File d = new File(getFilesDir(), "vp"); d.mkdirs(); return d; }
+        private boolean packName(String n) { return n != null && n.matches("[a-z]{2,8}(-[0-9]{1,2})?"); }
+        private byte[] readAll(java.io.InputStream in) throws java.io.IOException {
+            java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream(); byte[] buf = new byte[16384]; int k;
+            while ((k = in.read(buf)) > 0) bo.write(buf, 0, k); in.close(); return bo.toByteArray();
+        }
+        private void wipe(File f) { if (f == null || !f.exists()) return; File[] fs = f.listFiles(); if (fs != null) for (File x : fs) wipe(x); f.delete(); }
+        private void packJs(String js) { if (web != null) runOnUiThread(() -> web.evaluateJavascript(js, null)); }
+
+        @JavascriptInterface
+        public String packBase() { return "file://" + packRoot().getAbsolutePath() + "/"; }
+
+        @JavascriptInterface
+        public String packMaps() {
+            org.json.JSONArray out = new org.json.JSONArray();
+            File[] ds = packRoot().listFiles();
+            if (ds != null) for (File d : ds) {
+                File ix = new File(d, "index.json");
+                if (!d.isDirectory() || !packName(d.getName()) || !ix.exists()) continue;
+                try {
+                    org.json.JSONObject o = new org.json.JSONObject(new String(readAll(new java.io.FileInputStream(ix)), StandardCharsets.UTF_8));
+                    org.json.JSONObject x = new org.json.JSONObject();
+                    x.put("n", d.getName()); x.put("h", o.optString("h")); x.put("items", o.optJSONObject("items"));
+                    out.put(x);
+                } catch (Exception e) { }
+            }
+            return out.toString();
+        }
+
+        @JavascriptInterface
+        public void packIndex() {
+            new Thread(() -> {
+                String body = null;
+                try {
+                    java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(PACK_URL + "index.json?t=" + System.currentTimeMillis()).openConnection();
+                    c.setConnectTimeout(10000); c.setReadTimeout(15000); c.setUseCaches(false);
+                    if (c.getResponseCode() == 200) body = new String(readAll(c.getInputStream()), StandardCharsets.UTF_8);
+                    c.disconnect();
+                } catch (Exception e) { }
+                if (body != null) packJs("window.onPackIdx && window.onPackIdx(" + org.json.JSONObject.quote(body) + ")");
+            }).start();
+        }
+
+        @JavascriptInterface
+        public void packGet(String n, String h) {
+            if (!packName(n) || h == null || !h.matches("[0-9a-f]{6,40}")) { packJs("window.onPackDone && window.onPackDone('', false)"); return; }
+            new Thread(() -> {
+                boolean ok = false;
+                File tmp = new File(packRoot(), n + ".part"), zip = new File(getCacheDir(), n + ".zip");
+                try {
+                    java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(PACK_URL + n + ".zip?h=" + h).openConnection();
+                    c.setConnectTimeout(15000); c.setReadTimeout(30000);
+                    if (c.getResponseCode() == 200) {
+                        java.io.InputStream in = c.getInputStream(); OutputStream o = new FileOutputStream(zip);
+                        byte[] buf = new byte[32768]; int k; while ((k = in.read(buf)) > 0) o.write(buf, 0, k);
+                        o.close(); in.close();
+                        wipe(tmp); tmp.mkdirs();
+                        java.util.zip.ZipInputStream zi = new java.util.zip.ZipInputStream(new java.io.FileInputStream(zip));
+                        java.util.zip.ZipEntry e; int files = 0;
+                        while ((e = zi.getNextEntry()) != null) {
+                            String name = e.getName();
+                            if (e.isDirectory() || !name.matches("[A-Za-z0-9_.-]{1,40}") || name.startsWith(".")) continue;
+                            OutputStream fo = new FileOutputStream(new File(tmp, name));
+                            while ((k = zi.read(buf)) > 0) fo.write(buf, 0, k);
+                            fo.close(); files++;
+                        }
+                        zi.close();
+                        File ix = new File(tmp, "index.json");
+                        if (files > 1 && ix.exists()) {
+                            org.json.JSONObject o2 = new org.json.JSONObject(new String(readAll(new java.io.FileInputStream(ix)), StandardCharsets.UTF_8));
+                            o2.put("h", h);
+                            OutputStream io = new FileOutputStream(ix); io.write(o2.toString().getBytes(StandardCharsets.UTF_8)); io.close();
+                            File dst = new File(packRoot(), n); wipe(dst); ok = tmp.renameTo(dst);
+                        }
+                    }
+                    c.disconnect();
+                } catch (Exception e) { ok = false; }
+                zip.delete(); if (!ok) wipe(tmp);
+                packJs("window.onPackDone && window.onPackDone('" + n + "', " + ok + ")");
+            }).start();
+        }
 
         @JavascriptInterface
         public int appVersion() {
