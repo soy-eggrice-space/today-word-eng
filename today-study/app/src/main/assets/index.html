@@ -756,6 +756,7 @@ body.nw .logo .t span{-webkit-text-stroke:2px #4A4138;paint-order:stroke fill}
 body.nw .big{border-width:2.5px}
 body.nw .grow{background:#FFFDF6}
 .nwi{display:inline-flex;align-items:center;justify-content:center;line-height:0}
+.mgift .nwi svg{width:150px;height:150px}.mgift.sm .nwi svg{width:56px;height:56px;vertical-align:middle}
 .nwi svg{width:1.15em;height:1.15em;overflow:visible}
 .sitem .si .nwi svg{width:46px;height:46px}
 .ffood .nwi svg,.facc .nwi svg{width:34px;height:34px}
@@ -917,7 +918,8 @@ function clipPlan(parts){
       const l=p[1]==='en'?'en':'ko', t=String(p[0]).replace(/~/g,'').trim(), m=VOX[l]; if(!t) continue;
       if(m[t]){ out.push([m[t],l,p[2]]); continue; }
       if(l==='en'){ out.push(['#',t,l,p[2]]); continue; }
-      voxCover(t,m).forEach(x=>out.push(x[0]==='#'?['#',x[1],l,p[2]]:[x[0],l,p[2]])); }
+      const t2=t.replace(/[\s.,!?…]+$/,''), hit=m[t2]||m[t2+'.']||m[t2+'?']||m[t2+'!']; if(hit){ out.push([hit,l,p[2]]); continue; }
+      out.push(['#',t,l,p[2]]); }
     return out.some(x=>x[1]!=='p'&&x[0]!=='#')?out:null;
   }catch(e){ return null; }
 }
@@ -1199,7 +1201,7 @@ function openShop(){
       return;
     }
     const c=document.createElement('div'); c.className='modal';
-    c.innerHTML=`<div class="box"><div class="q">${it.ic} ${it.ko}<br>별 ${it.c}개로 살까요?</div>
+    c.innerHTML=`<div class="box"><div class="q">${it.ic||(FUNNY_IT[it.deco]?`<span class="mgift sm">${funnySvg(it.deco)}</span>`:'')} ${it.ko}<br>별 ${it.c}개로 살까요?</div>
       <div class="acts"><button class="btn press" id="cy">응! 살래</button><button class="btn w press" id="cn">아니</button></div></div>`;
     document.body.appendChild(c);
     c.querySelector('#cn').onclick=()=>c.remove();
@@ -3794,7 +3796,7 @@ function openMail(){
   if(p.mail===dkey()){ boing(); toast('선물은 내일 또 와요'); return; }
   const d=pickDeco(); p.mail=dkey(); p.decos=(p.decos||[]).concat(d).slice(-60); save();
   const m=document.createElement('div'); m.className='modal';
-  m.innerHTML=`<div class="box"><div class="q">오늘의 선물이 왔어요!</div><div class="result" style="font-size:150px;line-height:1.1">${d}</div><div class="acts"><button class="btn press" id="mok">마을에 놓기</button></div></div>`;
+  m.innerHTML=`<div class="box"><div class="q">오늘의 선물이 왔어요!</div><div class="result" style="font-size:150px;line-height:1.1">${FUNNY_IT[d]?`<span class="mgift">${funnySvg(d)}</span><div class="ptxt" style="font-size:22px;line-height:1.4">${FUNNY_IT[d].ko}</div>`:decoShow(d,0)}</div><div class="acts"><button class="btn press" id="mok">마을에 놓기</button></div></div>`;
   document.body.appendChild(m); fanfare(); burst(30);
   m.querySelector('#mok').onclick=()=>{ m.remove(); rVillage(); };
 }
