@@ -2189,7 +2189,7 @@ function calcQ(s){ return bankQ('calc',s)||pick(CALC[s]())(); }
 const BALLS=['🔴','🔵','🟢','🟡','🟣'];
 const BNAME={'🔴':'빨간 공','🔵':'파란 공','🟢':'초록 공','🟡':'노란 공','🟣':'보라 공'};
 function seesawSVG(L,R,tilt){
-  const ly=88-(-tilt)*22, ry=88-(tilt)*22; const lt=Array.isArray(L)?L:[L], rt=Array.isArray(R)?R:[R];
+  const ly=88+(-tilt)*22, ry=88+(tilt)*22; const lt=Array.isArray(L)?L:[L], rt=Array.isArray(R)?R:[R];
   const put=(arr,x,y)=>arr.map((e,i)=>`<text x="${x+(i-(arr.length-1)/2)*30}" y="${y-8}" text-anchor="middle" font-size="${arr.length>2?28:36}">${e}</text>`).join('');
   return `<svg viewBox="0 0 300 150" style="width:min(320px,70vw);height:auto"><path d="M150 92 L126 140 L174 140 Z" fill="#CFB8FF" ${st}/><line x1="30" y1="${ly}" x2="270" y2="${ry}" stroke="${INK}" stroke-width="8" stroke-linecap="round"/>${put(lt,70,ly+(ry-ly)*40/240)}${put(rt,230,ly+(ry-ly)*200/240)}</svg>`; }
 function cubesSVG(H){ const s=26, a=s*0.866, b=s*0.5; const P=(X,Y,Z)=>[(X-Y)*a,(X+Y)*b-Z*s]; const cubes=[];
