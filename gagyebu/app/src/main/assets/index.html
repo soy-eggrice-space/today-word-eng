@@ -559,6 +559,11 @@ input,textarea{-webkit-user-select:text;user-select:text;font:inherit;color:var(
 
 .read .vx{display:flex;align-items:center;gap:4px;min-width:0}.read .vx input{flex:1}.xclr{flex:none;width:28px;height:28px;border-radius:50%;border:1.5px solid var(--line);background:#fff;color:var(--ink2);font-size:13px;line-height:1;padding:0}
 
+.manfull{padding:8px !important;display:flex;flex-direction:column;height:100vh;height:100dvh;box-sizing:border-box;overflow:hidden}
+.manfull .manwrap{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
+.manfull .shotin{display:inline-block;line-height:0;outline:3px dashed var(--acc);max-height:100%}
+.manfull .shotin img{display:block;width:auto;max-width:100%;max-height:calc(100dvh - 76px);touch-action:none;-webkit-user-select:none;user-select:none}
+
 </style>
 </head>
 <body>
@@ -1939,6 +1944,8 @@ function one() {
   const id = QUEUE[QI], c = capOf(id); if (!c.st) c.st = 'seen';
   ensureRead(id); { const nx = QUEUE[QI + 1]; if (nx) setTimeout(() => ensureRead(nx), 400); }
   const R = c.read && c.read.rows, r = R ? R.find(x => !x.st) : null, ri = R ? R.indexOf(r) : 0, src = photoSrc(id), n = QUEUE.length;
+  if (S.man) return `<div class="scr one manfull"><div class="manbar"><span>결제 한 건을 손가락으로 <b>네모나게 끌어</b> 주세요</span><button data-act="manoff">그만</button></div>
+  <div class="manwrap"><div class="shotin">${src ? `<img src="${src}" alt="결제 캡처" id="shot">` : '<div class="noimg">사진을 못 불러왔어요</div>'}</div></div></div>`;
   const hl = r && r.yy != null && R.length > 1 ? `<i class="hl" style="top:${r.yy * 100}%;height:${r.hh * 100}%"></i>` : '';
   return `<div class="bar"><button class="back press" data-go="home" aria-label="뒤로">${IC('back')}</button><h3>① 1차 분류</h3></div><div class="scr one">
   <div class="progt"><span>${R && R.length > 1 ? `이 사진에 결제 ${R.length}건 · <b>${ri + 1}번째</b>` : r ? dlab(r.d) : ''}</span><span>사진 ${QI + 1} / ${n}</span></div><div class="prog"><i style="width:${QI / n * 100}%"></i></div>
