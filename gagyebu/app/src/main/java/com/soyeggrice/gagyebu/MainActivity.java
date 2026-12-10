@@ -210,13 +210,46 @@ public class MainActivity extends Activity {
             }
         }
 
+        /** 글자가 잘 읽히게 다듬기: 어두운 화면은 밝게 뒤집고, 작은 사진은 키운다 */
+        private Bitmap prepare(Uri u) {
+            try {
+                Bitmap b;
+                try (InputStream in = getContentResolver().openInputStream(u)) { b = BitmapFactory.decodeStream(in); }
+                if (b == null) return null;
+                int w = b.getWidth(), h = b.getHeight();
+                if ((long) w * h > 24000000L) return b;
+                int[] px = new int[w * h];
+                b.getPixels(px, 0, w, 0, 0, w, h);
+                long sum = 0; int n = 0;
+                for (int i = 0; i < px.length; i += 37) { int c = px[i]; sum += (Color.red(c) * 3 + Color.green(c) * 6 + Color.blue(c)) / 10; n++; }
+                boolean dark = n > 0 && sum / n < 100;
+                if (dark) {
+                    for (int i = 0; i < px.length; i++) px[i] = (px[i] & 0xFF000000) | (~px[i] & 0x00FFFFFF);
+                    Bitmap o = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+                    o.setPixels(px, 0, w, 0, 0, w, h);
+                    b.recycle(); b = o;
+                }
+                if (w < 1000 && (long) w * h < 3000000L) {
+                    float k = Math.min(2f, 1300f / w);
+                    Bitmap o = Bitmap.createScaledBitmap(b, Math.round(w * k), Math.round(h * k), true);
+                    if (o != b) { b.recycle(); b = o; }
+                }
+                return b;
+            } catch (Throwable e) {
+                return null;
+            }
+        }
+
         /** 폰 안에서 글자 읽기. 결과는 onOcr(id, json) */
         @JavascriptInterface
         public void ocr(String id) {
             final String q = JSONObject.quote(id);
             runOnUiThread(() -> {
                 try {
-                    InputImage img = InputImage.fromFilePath(MainActivity.this, uriOf(Long.parseLong(id)));
+                    InputImage img;
+                    Bitmap pre = prepare(uriOf(Long.parseLong(id)));
+                    if (pre != null) img = InputImage.fromBitmap(pre, 0);
+                    else img = InputImage.fromFilePath(MainActivity.this, uriOf(Long.parseLong(id)));
                     final int w = img.getWidth(), h = img.getHeight();
                     reader().process(img)
                             .addOnSuccessListener(text -> {
