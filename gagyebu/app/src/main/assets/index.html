@@ -1974,7 +1974,6 @@ function opt() {
     <div class="orow"><span>시안으로 한 번에</span><div class="ochips">${PRESETS.map(p => `<button data-preset="${p.id}" aria-pressed="${D.set.lay === p.id}">${p.n}</button>`).join('')}</div></div><p class="tip">시안을 누르면 지금 꾸민 도표 배치가 그 시안으로 바뀌어요.</p>
     <div class="orow"><span>한마디 평가 도장</span><div class="ochips"><button data-say="1" aria-pressed="${!!D.set.say}">보이기</button><button data-say="0" aria-pressed="${!D.set.say}">숨기기</button></div></div>`)}
   ${sec('그래프 색 조합', `<div class="palk">${PALS.map((p, i) => `<button class="pb press" data-pal2="${i}" aria-pressed="${D.set.pal === i}"><span>${p.slice(1).map(c => `<i style="background:${c}"></i>`).join('')}</span>${i + 1}. ${p[0]}</button>`).join('')}</div>`)}
-  ${sec('글꼴과 모양', ds)}
   ${sec('캡처 폴더', `<div class="orow"><span>지금 폴더</span><b>${esc(D.set.folder)}</b></div><button class="pill press" data-act="folders">${HAS ? '폰 사진 폴더에서 고르기' : '폰에서만 고를 수 있어요'}</button>${folders}<p class="tip">사진 정리 앱에서 만든 ‘가계부’ 앨범이 폰 안의 진짜 폴더여야 보여요. 사진 권한은 ‘모두 허용’으로 해 주세요.</p>`)}
   ${sec('월급과 수입', `<div class="orow"><span>월급날</span><input id="o-pd" type="number" min="1" max="31" value="${D.set.payday}"><small>일 (주말이면 앞 금요일)</small></div>
     <div class="orow"><span>매달 월급</span><input id="o-base" inputmode="numeric" value="${D.set.base ? (+D.set.base).toLocaleString('ko-KR') : ''}" placeholder="예: 4,200,000"><small>원</small></div>
@@ -2004,7 +2003,7 @@ function draw() {
   S._lastv = v;
   const ns = sc.querySelector('.scr'); if (ns && keep) ns.scrollTop = keep;
 }
-function applyLook() { const el = document.getElementById('phone'); DS = { ...DDEF, ...D.ds }; syncICV(); dApply(el, DS); PAL = D.set.pal || 0; palApply(el); el.dataset.concept = 'receipt'; }
+function applyLook() { const el = document.getElementById('phone'); DS = { ...DDEF }; syncICV(); dApply(el, DS); PAL = D.set.pal || 0; palApply(el); el.dataset.concept = 'receipt'; }
 function go(v) { if (v === 'one') { startOne(); } S.edit = v === 'home' ? S.edit : false; if (v !== 'edit') { S.eo = undefined; S.et = undefined; } S.view = v; draw(); document.querySelector('#screen .scr') && (document.querySelector('#screen .scr').scrollTop = 0); }
 window.goBack = () => { if (S.view === 'cats') { go(S.cback || 'opt'); return true; } if (S.view === 'edit') { go('detail'); return true; } if (S.view === 'add') { go('home'); return true; } if (S.edit) { S.edit = false; draw(); return true; } if (S.view !== 'home') { go('home'); return true; } return false; };
 
