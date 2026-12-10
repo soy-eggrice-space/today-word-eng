@@ -1686,14 +1686,15 @@ function addSheet() {
 const BADK = /잔액|포인트|적립|할인|누적|할부|승인번호|카드번호|주문번호|예정|한도|이용가능|사용가능|쿠폰|캐시백|마일리지|보유|충전|최소|최대|배송비|부가세|VAT|공급가|면세|과세|전화|문의|사업자|번호|원가|정가|상품금액|주문금액/;
 const GOODK = [[/최종\s*결제|총\s*결제|결제\s*금액|결제하신\s*금액|실\s*결제|결제\s*완료|결제했/, 14], [/승인\s*금액|이체\s*금액|보낸\s*금액|송금\s*금액|출금\s*금액|결제\s*승인|승인\s*완료/, 12], [/합계|총액|총\s*금액|결제액|이용\s*금액|청구/, 8], [/금액|결제|승인|송금/, 4]];
 const GENERIC = /결제|완료|승인|영수증|내역|상세|확인|닫기|전체|카드|페이|송금|이체|금액|일시불|할부|주문|배송|고객|감사|홈|메뉴|알림|번호|시간|일시|상태|정상|님$/;
-const DATE_RE = /(20\d{2})\s*[.\-/년]\s*(\d{1,2})\s*[.\-/월]\s*(\d{1,2})|(\d{1,2})월\s*(\d{1,2})일|(?:^|\s)(\d{1,2})[./](\d{1,2})(?=\s*\(|\s|$)/;
+const DATE_RE = /(20\d{2})\s*[.\-/년]\s*(\d{1,2})\s*[.\-/월]\s*(\d{1,2})|(\d{1,2})월\s*(\d{1,2})일|(?:^|[\s|])(\d{1,2})\.\s?(\d{1,2})\.(?!\d)|(?:^|\s)(\d{1,2})[./](\d{1,2})(?=\s*\(|\s|$)/;
+const STATUS = /^(상품|배송|결제|주문|구매|취소|환불|반품|교환|픽업|발송|수령|입금|승인|이용|거래)?\s*(준비|대기|진행|처리)?\s*(중|완료|확정|예정|접수|확인|대기|실패)$|^총\s*\d+건|펼쳐보기|더보기|상세보기|찾아보세요|검색/;
 function dateIn(t, tk) {
   const m = t.match(DATE_RE); if (!m) return null; let d;
   if (m[1]) d = new Date(+m[1], +m[2] - 1, +m[3]);
-  else { const mm = +(m[4] || m[6]), dd = +(m[5] || m[7]); if (mm < 1 || mm > 12 || dd < 1 || dd > 31) return null; d = new Date(tk.getFullYear(), mm - 1, dd); if (d - tk > 2 * 864e5) d.setFullYear(d.getFullYear() - 1); }
+  else { const mm = +(m[4] || m[6] || m[8]), dd = +(m[5] || m[7] || m[9]); if (mm < 1 || mm > 12 || dd < 1 || dd > 31) return null; d = new Date(tk.getFullYear(), mm - 1, dd); if (d - tk > 2 * 864e5) d.setFullYear(d.getFullYear() - 1); }
   return (!d || isNaN(d) || d - tk > 2 * 864e5 || tk - d > 400 * 864e5) ? null : d;
 }
-const isName = t => (t.match(/[가-힣A-Za-z]/g) || []).length >= 2 && !/\d{3,}/.test(t) && !/^\d{1,2}:\d{2}/.test(t) && t.length <= 26;
+const isName = t => (t.match(/[가-힣A-Za-z]/g) || []).length >= 2 && !STATUS.test(t.replace(/\s+/g, ' ').trim()) && !/\d{3,}/.test(t) && !/^\d{1,2}:\d{2}/.test(t) && t.length <= 26;
 function readShot(o, taken) {
   const L = (o && o.lines || []).map((l, i) => ({ ...l, i, t: String(l.t || '').trim() })).filter(l => l.t);
   const H = (o && o.h) || Math.max(1, ...L.map(l => (l.y || 0) + (l.h || 0))), W = (o && o.w) || Math.max(1, ...L.map(l => (l.x || 0) + (l.w || 0)));
@@ -1732,12 +1733,13 @@ function readShot(o, taken) {
     const heads = L.filter(l => !used.has(l.i) && dateIn(l.t, tk)).map(l => ({ y: l.y || 0, d: dateIn(l.t, tk) }));
     const rows = rowsL.map(c => {
       const cy = c.l.y + c.l.h / 2, band = L.filter(k => !used.has(k.i) && k.y != null && Math.abs(k.y + k.h / 2 - cy) < gap * .5);
-      const nm = band.filter(k => isName(k.t) && !GENERIC.test(k.t) && k.x < c.l.x).sort((a, b) => (b.h - a.h) || (Math.abs(a.y - c.l.y) - Math.abs(b.y - c.l.y)))[0];
-      let d = null; band.forEach(k => { d = d || dateIn(k.t, tk); });
+      const names = band.filter(k => isName(k.t) && !GENERIC.test(k.t)), left = names.filter(k => sameRow(k, c.l) && k.x < c.l.x), above = names.filter(k => k.y < c.l.y).sort((a, b) => b.y - a.y), below = names.filter(k => k.y > c.l.y).sort((a, b) => a.y - b.y);
+      const nm = left[0] || above[0] || below[0];
+      let d = dateIn(c.l.t, tk); band.forEach(k => { d = d || dateIn(k.t, tk); });
       if (!d) { const h = heads.filter(x => x.y <= c.l.y + c.l.h).sort((a, b) => b.y - a.y)[0]; d = h ? h.d : null; }
       const cancel = band.some(k => /취소|환불/.test(k.t));
       const ys = [c.l, ...(nm ? [nm] : [])], y0 = Math.min(...ys.map(k => k.y)), y1 = Math.max(...ys.map(k => k.y + k.h));
-      return { amt: c.v, item: nm ? nm.t.slice(0, 30) : '', d: ymd(d || tk), low: !nm || cancel, why: cancel ? '취소·환불 줄 같아요. 지출이 아니면 ‘이건 지출 아니야’를 눌러요.' : nm ? '목록에서 한 줄씩 나눠 읽었어요.' : '가게 이름을 못 찾았어요. 품목을 적어 주세요.', cands: [], yy: Math.max(0, (y0 - 12) / H), hh: Math.min(1, (y1 - y0 + 24) / H) };
+      return { amt: c.v, item: nm ? nm.t.replace(/\s*[>›〉]\s*$/, '').slice(0, 30) : '', d: ymd(d || tk), low: !nm || cancel, why: cancel ? '취소·환불 줄 같아요. 지출이 아니면 ‘이건 지출 아니야’를 눌러요.' : nm ? '목록에서 한 줄씩 나눠 읽었어요.' : '가게 이름을 못 찾았어요. 품목을 적어 주세요.', cands: [], yy: Math.max(0, (y0 - 12) / H), hh: Math.min(1, (y1 - y0 + 24) / H) };
     });
     return { rows, multi: true };
   }
@@ -1759,10 +1761,12 @@ function guessTwo(item) {
   for (const [r, c] of K) if (r.test(item || '')) return D.set.cats.includes(c) ? c : null;
   return null;
 }
+const READV = 2;
 function startOne() { QUEUE = firstLeft().map(p => p.id); QI = 0; S.view = QUEUE.length ? 'one' : 'home'; }
 function ensureRead(id) {
   if (!id) return;
   const c = capOf(id); if (c.read && !c.read.rows) c.read = { rows: [c.read], multi: false };
+  if (c.read && c.read.v !== READV && HAS && !c.read.rows.some(r => r.st)) delete c.read;
   if (c.read || c.busy || !HAS) return;
   c.busy = 1; try { Android.ocr(id); } catch (e) { c.busy = 0; }
 }
@@ -1771,6 +1775,7 @@ window.onOcr = (id, json) => {
   const c = capOf(id); c.busy = 0; let o = null; try { o = json ? JSON.parse(json) : null; } catch (e) { }
   const p = PHOTOS.find(x => x.id === id);
   c.read = o ? readShot(o, p && p.t) : { rows: [{ amt: 0, item: '', d: ymd(p ? new Date(p.t) : new Date()), low: true, why: '글자를 못 읽었어요. 직접 적어 주세요.', cands: [] }], multi: false };
+  c.read.v = READV;
   save(); if (S.view === 'one' && QUEUE[QI] === id) draw();
 };
 function photoSrc(id) { if (IMG[id] == null) { try { IMG[id] = HAS ? Android.photo(id, 1100) : ''; } catch (e) { IMG[id] = ''; } } return IMG[id]; }
