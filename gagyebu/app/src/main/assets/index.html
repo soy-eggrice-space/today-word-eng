@@ -1694,12 +1694,88 @@ function dateIn(t, tk) {
   else { const mm = +(m[4] || m[6] || m[8]), dd = +(m[5] || m[7] || m[9]); if (mm < 1 || mm > 12 || dd < 1 || dd > 31) return null; d = new Date(tk.getFullYear(), mm - 1, dd); if (d - tk > 2 * 864e5) d.setFullYear(d.getFullYear() - 1); }
   return (!d || isNaN(d) || d - tk > 2 * 864e5 || tk - d > 400 * 864e5) ? null : d;
 }
-const isName = t => (t.match(/[가-힣A-Za-z]/g) || []).length >= 2 && !STATUS.test(t.replace(/\s+/g, ' ').trim()) && !/\d{3,}/.test(t) && !/^\d{1,2}:\d{2}/.test(t) && t.length <= 26;
+const isName = t => (t.match(/[가-힣A-Za-z]/g) || []).length >= 2 && !STATUS.test(t.replace(/\s+/g, ' ').trim()) && !STATW.test(t) && !/\d{5,}|\d[,.]\d{3}|\d원/.test(t) && !/^\d{1,2}:\d{2}/.test(t) && t.length <= 60;
+const STATW = /^(배송|결제|구매\s*확정|주문|취소|환불|반품|교환|상품|발송|픽업|수령|입금)\s*(준비\s*중|완료|확정|중|대기|요청|접수|예정|확인)/;
+const NPAY = /(\d{1,2})\s*\.\s*(\d{1,2})\s*\.?\s*(\d{1,2})\s*[:;]\s*(\d{2})\s*결제/;
+const NUM = '(\\d{1,3}(?:[,.]\\d{3})+|\\d{1,8})';
+const normT = t => String(t || '').replace(/[–—−ㅡ一_](?=\s*\d)/g, '-').replace(/(\d)\s*([,.])\s*(\d{3})(?!\d)/g, '$1$2$3').replace(/(\d)\s+원/g, '$1원').replace(/\s+/g, ' ').trim();
+const letters = t => (t.match(/[가-힣A-Za-z]/g) || []).length;
+const cleanName = t => t.replace(/\s*포함\s*\d*\s*건?.*$/, '').replace(/\s*[|│]\s*해외.*$/, '').replace(/[\s>›〉»]+$/, '').replace(/^[\s·•\-|]+/, '').trim().slice(0, 30);
+const cyOf = l => l.y + l.h / 2;
+const sameRowL = (k, l, f) => Math.abs(cyOf(k) - cyOf(l)) < Math.max(k.h, l.h) * (f || .7);
+function yearFix(mm, dd, tk) { const d = new Date(tk.getFullYear(), mm - 1, dd); if (d - tk > 2 * 864e5) d.setFullYear(d.getFullYear() - 1); return d; }
+/* 네이버페이 결제 내역: '11,550원 | 12. 5. 01:28 결제' 줄을 닻으로 삼는다 */
+function readNpay(L, W, H, tk) {
+  const A = L.filter(l => NPAY.test(l.t) && l.y != null).sort((a, b) => a.y - b.y); if (!A.length) return null;
+  const amtRe = new RegExp(NUM + '\\s*원'), amtRe2 = /(\d{1,3}(?:[,.]\d{3})+)/;
+  const rows = A.map((a, ai) => {
+    const m = a.t.match(NPAY), pre = a.t.slice(0, m.index);
+    let am = pre.match(amtRe), al = a;
+    if (!am) { const side = L.filter(k => k !== a && sameRowL(k, a, .9) && k.x < a.x && !/\+/.test(k.t)).sort((p, q) => q.x - p.x); for (const k of side) { am = k.t.match(amtRe) || k.t.match(amtRe2); if (am) { al = k; break; } } }
+    if (!am) am = pre.match(amtRe2);
+    const amt = am ? +am[1].replace(/[,.]/g, '') : 0;
+    const top = ai ? A[ai - 1].y + A[ai - 1].h : 0, rowTop = Math.min(a.y, al.y);
+    const up = L.filter(k => k !== a && k !== al && cyOf(k) < rowTop && k.y > top && rowTop - (k.y + k.h) < a.h * 5 && k.x > W * .12).sort((p, q) => q.y - p.y);
+    let nm = null, cancel = false;
+    for (const k of up) {
+      if (STATW.test(k.t)) { if (/취소|환불|반품/.test(k.t)) cancel = true; if (nm) break; continue; }
+      if (nm) { if (sameRowL(k, nm, .7)) { if (k.x < nm.x && letters(k.t) >= 2 && !/^포함|^\d+건/.test(k.t)) nm = k; continue; } continue; }
+      if (letters(k.t) < 2 || /^포함|^\d+\s*건|펼쳐보기|적립|구매확정하고|혜택|^AD$/.test(k.t)) continue;
+      nm = k;
+    }
+    if (!cancel) cancel = up.slice(0, 4).some(k => STATW.test(k.t) && /취소|환불|반품/.test(k.t));
+    const d = yearFix(+m[1], +m[2], tk), okD = +m[1] >= 1 && +m[1] <= 12 && +m[2] >= 1 && +m[2] <= 31;
+    const item = nm ? cleanName(nm.t) : '', y0 = Math.min(rowTop, nm ? nm.y : rowTop), y1 = a.y + a.h;
+    const low = !amt || !item || cancel || !okD;
+    return { amt, item, rn: item, d: ymd(okD ? d : tk), tm: pad(+m[3]) + ':' + m[4], low, why: cancel ? '취소·환불 건 같아요. 지출이 아니면 ‘이건 지출 아니야’를 눌러요.' : !amt ? '금액을 못 읽었어요. 직접 적어 주세요.' : !item ? '상품 이름을 못 찾았어요. 품목을 적어 주세요.' : '네이버페이 결제 내역으로 읽었어요.', cands: [], yy: Math.max(0, (y0 - 14) / H), hh: Math.min(1, (y1 - y0 + 28) / H) };
+  });
+  return { rows, multi: rows.length > 1, kind: 'npay' };
+}
+/* 가계부·은행 앱 목록: 오른쪽에 -35,300원 / +40,000원 */
+function readSigned(L, W, H, tk) {
+  const AM = new RegExp('^\\(?\\s*([-+])?\\s*' + NUM + '\\s*원\\s*\\)?$');
+  let C = L.filter(l => l.y != null && AM.test(l.t) && l.x + l.w > W * .6).map(l => { const m = l.t.match(AM); return { l, sign: m[1] || '', v: +m[2].replace(/[,.]/g, '') }; }).filter(c => c.v > 0);
+  if (C.length < 2 || C.filter(c => c.sign).length < Math.max(2, C.length * .5)) return null;
+  C.sort((a, b) => a.l.y - b.l.y);
+  // 큰 금액 바로 아래 붙은 작은 금액(줄 그은 원래 값)은 버린다
+  C = C.filter((c, i) => { const p = C[i - 1]; return !(p && c.l.y - (p.l.y + p.l.h) < p.l.h * .9); });
+  const used = new Set(C.map(c => c.l.i));
+  const heads = L.filter(l => !used.has(l.i) && l.y != null).map(l => {
+    const m = l.t.match(/^(\d{1,2})\s*일\s*[월화수목금토일]요일/); if (m) { let d = new Date(tk.getFullYear(), tk.getMonth(), +m[1]); if (d - tk > 864e5) d = new Date(tk.getFullYear(), tk.getMonth() - 1, +m[1]); return { y: l.y, d }; }
+    const d = /요일|^\d{1,2}월|^20\d{2}/.test(l.t) ? dateIn(l.t, tk) : null; return d ? { y: l.y, d } : null;
+  }).filter(Boolean);
+  const rows = [];
+  C.forEach((c, ci) => {
+    const nextY = C[ci + 1] ? C[ci + 1].l.y : 1e9, blk = L.filter(k => !used.has(k.i) && k.y != null && k.x < c.l.x && cyOf(k) > c.l.y - c.l.h * .6 && k.y < nextY - c.l.h * .5 && !heads.some(h => h.y === k.y));
+    const same = blk.filter(k => sameRowL(k, c.l, .9) && letters(k.t) >= 1).sort((a, b) => a.x - b.x);
+    const nm = same[0] || blk.filter(k => letters(k.t) >= 2).sort((a, b) => Math.abs(cyOf(a) - cyOf(c.l)) - Math.abs(cyOf(b) - cyOf(c.l)))[0];
+    const name = nm ? cleanName(nm.t) : '';
+    if (c.sign === '+') return;
+    if (!c.sign && /수취|입금|환급|이자|급여|월급|받은/.test(name)) return;
+    let h = heads.filter(x => x.y <= c.l.y).sort((a, b) => b.y - a.y)[0];
+    if (!h) { const hb = heads.slice().sort((a, b) => a.y - b.y)[0]; if (hb && ymd(new Date(hb.d.getFullYear(), hb.d.getMonth(), hb.d.getDate() + 1)) === ymd(tk)) h = { d: tk }; }
+    const move = /충전|송금|이체|환전|출금|저축|적금|카드\s*대금|머니/.test(name), abroad = blk.some(k => /해외/.test(k.t));
+    const ys = [c.l, ...(nm ? [nm] : [])], y0 = Math.min(...ys.map(k => k.y)), y1 = Math.max(...ys.map(k => k.y + k.h));
+    rows.push({ amt: c.v, item: name, rn: name, d: ymd(h ? h.d : tk), low: !name || move || !h, why: move ? '충전·이체 줄 같아요. 실제로 쓴 돈이 아니면 ‘이건 지출 아니야’를 눌러요.' : !name ? '가게 이름을 못 찾았어요. 품목을 적어 주세요.' : !h ? '화면에 날짜가 안 보여요. 날짜를 확인해 주세요.' : abroad ? '해외 결제예요. 원화 금액으로 읽었어요.' : '내역 목록에서 한 줄씩 읽었어요.', cands: [], yy: Math.max(0, (y0 - 12) / H), hh: Math.min(1, (y1 - y0 + 24) / H) });
+  });
+  return rows.length ? { rows, multi: rows.length > 1, kind: 'list' } : null;
+}
+/* 다른 캡처와 겹치는 줄 찾기 */
+function markDups(id, read) {
+  const keyT = r => r.tm ? [r.amt, r.d, r.tm, r.rn || ''].join('|') : null, keyN = r => [r.amt, r.d, r.rn || r.item || ''].join('|');
+  const T = new Set(), N = new Set();
+  D.items.forEach(it => { if (it.pid === id) return; if (it.tm) T.add(keyT(it)); N.add(keyN(it)); });
+  Object.keys(D.caps).forEach(k => { if (k === String(id)) return; const rd = D.caps[k].read; if (rd && rd.rows) rd.rows.forEach(r => { if (r.st === 'skip') return; if (r.tm) T.add(keyT(r)); N.add(keyN(r)); }); });
+  let n = 0;
+  read.rows.forEach(r => { if (r.st || !r.amt) return; if (r.tm && T.has(keyT(r))) { r.st = 'skip'; r.dup = 1; n++; } else if (!r.tm && (r.rn || r.item) && N.has(keyN(r))) { r.low = true; r.why = '다른 캡처에 같은 줄이 있어요. 겹친 거면 ‘이건 지출 아니야’를 눌러요.'; } });
+  return n;
+}
 function readShot(o, taken) {
-  const L = (o && o.lines || []).map((l, i) => ({ ...l, i, t: String(l.t || '').trim() })).filter(l => l.t);
+  const L = (o && o.lines || []).map((l, i) => ({ ...l, i, t: normT(l.t) })).filter(l => l.t);
   const H = (o && o.h) || Math.max(1, ...L.map(l => (l.y || 0) + (l.h || 0))), W = (o && o.w) || Math.max(1, ...L.map(l => (l.x || 0) + (l.w || 0)));
   const hmax = Math.max(1, ...L.map(l => l.h || 0)), C = [];
   const all = L.map(l => l.t).join('\n'), tk = taken ? new Date(taken) : new Date();
+  const sp = readNpay(L, W, H, tk) || readSigned(L, W, H, tk); if (sp) return sp;
   const sameRow = (k, l) => k.y != null && l.y != null && Math.abs(k.y + k.h / 2 - (l.y + l.h / 2)) < Math.max(k.h, l.h) * .7;
   L.forEach(l => {
     const re = /(?:₩\s*)?([-+]\s*)?(\d{1,3}(?:[,.]\d{3})+|\d{3,8})\s*(원)?/g; let m;
@@ -1710,7 +1786,7 @@ function readShot(o, taken) {
       if (!wonv && /\d{4}[.\-/]\d{1,2}|\d{1,2}:\d{2}/.test(l.t)) continue;
       let s = (wonv ? 3 : 0) + (l.h || 0) / hmax * 6;
       const row = L.filter(k => k.i === l.i || sameRow(k, l)), near = [...row, ...L.filter(k => k.i === l.i - 1 && !row.includes(k))];
-      let kw = 0; near.forEach(k => GOODK.forEach(([r, w]) => { if (r.test(k.t)) kw = Math.max(kw, w); }));
+      let kw = 0; near.forEach(k => { if (!STATW.test(k.t)) GOODK.forEach(([r, w]) => { if (r.test(k.t)) kw = Math.max(kw, w); }); });
       s += kw;
       const bad = near.some(k => BADK.test(k.t)), rowBad = row.some(k => BADK.test(k.t) || /입금|받은|환급/.test(k.t));
       if (bad && kw < 12) s -= 10;
@@ -1733,13 +1809,13 @@ function readShot(o, taken) {
     const heads = L.filter(l => !used.has(l.i) && dateIn(l.t, tk)).map(l => ({ y: l.y || 0, d: dateIn(l.t, tk) }));
     const rows = rowsL.map(c => {
       const cy = c.l.y + c.l.h / 2, band = L.filter(k => !used.has(k.i) && k.y != null && Math.abs(k.y + k.h / 2 - cy) < gap * .5);
-      const names = band.filter(k => isName(k.t) && !GENERIC.test(k.t)), left = names.filter(k => sameRow(k, c.l) && k.x < c.l.x), above = names.filter(k => k.y < c.l.y).sort((a, b) => b.y - a.y), below = names.filter(k => k.y > c.l.y).sort((a, b) => a.y - b.y);
+      const names = band.filter(k => isName(k.t) && !GENERIC.test(k.t)), left = band.filter(k => isName(k.t) && sameRow(k, c.l) && k.x < c.l.x).sort((a, b) => a.x - b.x), above = names.filter(k => k.y < c.l.y).sort((a, b) => b.y - a.y), below = names.filter(k => k.y > c.l.y).sort((a, b) => a.y - b.y);
       const nm = left[0] || above[0] || below[0];
       let d = dateIn(c.l.t, tk); band.forEach(k => { d = d || dateIn(k.t, tk); });
       if (!d) { const h = heads.filter(x => x.y <= c.l.y + c.l.h).sort((a, b) => b.y - a.y)[0]; d = h ? h.d : null; }
       const cancel = band.some(k => /취소|환불/.test(k.t));
       const ys = [c.l, ...(nm ? [nm] : [])], y0 = Math.min(...ys.map(k => k.y)), y1 = Math.max(...ys.map(k => k.y + k.h));
-      return { amt: c.v, item: nm ? nm.t.replace(/\s*[>›〉]\s*$/, '').slice(0, 30) : '', d: ymd(d || tk), low: !nm || cancel, why: cancel ? '취소·환불 줄 같아요. 지출이 아니면 ‘이건 지출 아니야’를 눌러요.' : nm ? '목록에서 한 줄씩 나눠 읽었어요.' : '가게 이름을 못 찾았어요. 품목을 적어 주세요.', cands: [], yy: Math.max(0, (y0 - 12) / H), hh: Math.min(1, (y1 - y0 + 24) / H) };
+      return { amt: c.v, item: nm ? cleanName(nm.t) : '', rn: nm ? cleanName(nm.t) : '', d: ymd(d || tk), low: !nm || cancel, why: cancel ? '취소·환불 줄 같아요. 지출이 아니면 ‘이건 지출 아니야’를 눌러요.' : nm ? '목록에서 한 줄씩 나눠 읽었어요.' : '가게 이름을 못 찾았어요. 품목을 적어 주세요.', cands: [], yy: Math.max(0, (y0 - 12) / H), hh: Math.min(1, (y1 - y0 + 24) / H) };
     });
     return { rows, multi: true };
   }
@@ -1761,7 +1837,7 @@ function guessTwo(item) {
   for (const [r, c] of K) if (r.test(item || '')) return D.set.cats.includes(c) ? c : null;
   return null;
 }
-const READV = 2;
+const READV = 3, RAW = {};
 function startOne() { QUEUE = firstLeft().map(p => p.id); QI = 0; S.view = QUEUE.length ? 'one' : 'home'; }
 function ensureRead(id) {
   if (!id) return;
@@ -1775,7 +1851,7 @@ window.onOcr = (id, json) => {
   const c = capOf(id); c.busy = 0; let o = null; try { o = json ? JSON.parse(json) : null; } catch (e) { }
   const p = PHOTOS.find(x => x.id === id);
   c.read = o ? readShot(o, p && p.t) : { rows: [{ amt: 0, item: '', d: ymd(p ? new Date(p.t) : new Date()), low: true, why: '글자를 못 읽었어요. 직접 적어 주세요.', cands: [] }], multi: false };
-  c.read.v = READV;
+  c.read.v = READV; RAW[id] = json || ''; const nd = o ? markDups(id, c.read) : 0; if (nd && S.view === 'one' && QUEUE[QI] === id) toast(`다른 캡처와 겹치는 ${nd}건은 뺐어요`);
   save(); if (S.view === 'one' && QUEUE[QI] === id) draw();
 };
 function photoSrc(id) { if (IMG[id] == null) { try { IMG[id] = HAS ? Android.photo(id, 1100) : ''; } catch (e) { IMG[id] = ''; } } return IMG[id]; }
@@ -1804,7 +1880,7 @@ function one() {
   </div>` : `<div class="read"><span class="why">${IC('look')} 캡처 글자를 읽는 중…</span></div>`}
   <div class="pick3 pan">${K3.map(k => `<button class="${ONE[k][2]} press" data-one="${k}" ${r ? '' : 'disabled'}><span class="e">${ONE[k][0]}</span>${ONE[k][1]}<small>${ONEDS[k]}</small></button>`).join('')}</div>
   <button class="notpay press" data-act="notpay" ${r ? '' : 'disabled'}>✕ 이건 지출 아니야</button>
-  <div class="row2"><button class="skip" data-act="later">나중에 볼게요</button><button class="skip" data-act="addrow" ${r ? '' : 'disabled'}>이 사진에 한 건 더</button>${R && R.filter(x => !x.st).length > 1 ? `<button class="skip" data-act="skipall">남은 건 모두 지출 아님</button>` : ''}</div></div>`;
+  <div class="row2"><button class="skip" data-act="later">나중에 볼게요</button><button class="skip" data-act="addrow" ${r ? '' : 'disabled'}>이 사진에 한 건 더</button><button class="skip" data-act="rawcopy">읽은 글자 복사</button>${R && R.filter(x => !x.st).length > 1 ? `<button class="skip" data-act="skipall">남은 건 모두 지출 아님</button>` : ''}</div></div>`;
 }
 function focusRow() {
   const box = document.getElementById('shotbox'), img = document.getElementById('shot'), r = S.view === 'one' ? curRow() : null;
@@ -1941,7 +2017,7 @@ document.addEventListener('click', e => {
   if (ds.one) {
     const id = QUEUE[QI], r = curRow(), f = readForm(); if (!r) return;
     if (!f.amt) { toast('금액을 적어 주세요'); return; }
-    const it = { id: D.nid++, pid: id, d: f.d || ymd(new Date()), amt: f.amt, item: f.item, one: ds.one, two: null, ct: ymd(new Date()), low: r.low };
+    const it = { id: D.nid++, pid: id, d: f.d || ymd(new Date()), amt: f.amt, item: f.item, one: ds.one, two: null, ct: ymd(new Date()), low: r.low }; if (r.tm) it.tm = r.tm; if (r.rn) it.rn = r.rn;
     it.guess = guessTwo(it.item); D.items.push(it); r.st = 'done'; save();
     try { Android.vibrate(20); } catch (_) { }
     toast(`${ONE[ds.one][0]} ${ONE[ds.one][1]}`); return draw();
@@ -1973,6 +2049,7 @@ document.addEventListener('click', e => {
   if (a === 'add') return go('add');
   if (a === 'demo') { D.demo = !D.demo; save(); toast(D.demo ? '예시 기록이에요. 옵션에서 끌 수 있어요' : '내 기록으로 돌아왔어요'); return draw(); }
   if (a === 'later') { const id = QUEUE.splice(QI, 1)[0]; QUEUE.push(id); if (QUEUE.slice(QI).every(x => x === id)) S.view = 'home'; save(); return draw(); }
+  if (a === 'rawcopy') { const id = QUEUE[QI]; try { Android.copy(RAW[id] || JSON.stringify(capOf(id).read || {})); } catch (_) { } return toast('복사했어요. 채팅에 붙여 넣어 주세요'); }
   if (a === 'notpay') { const r = curRow(); if (r) { r.st = 'skip'; save(); toast('지출이 아니라서 뺐어요'); } return draw(); }
   if (a === 'skipall') { const R0 = capOf(QUEUE[QI]).read; if (R0) R0.rows.forEach(r => { if (!r.st) r.st = 'skip'; }); save(); return draw(); }
   if (a === 'addrow') { const c = capOf(QUEUE[QI]), r = curRow(); if (c.read && r) { Object.assign(r, readForm()); c.read.rows.splice(c.read.rows.indexOf(r) + 1, 0, { amt: 0, item: '', d: r.d, low: false, why: '직접 더한 건이에요. 금액과 품목을 적어 주세요.', cands: [] }); save(); toast('다음 차례에 한 건을 더했어요'); } return; }
