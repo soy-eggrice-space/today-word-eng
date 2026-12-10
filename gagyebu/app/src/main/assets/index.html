@@ -548,6 +548,8 @@ input,textarea{-webkit-user-select:text;user-select:text;font:inherit;color:var(
 .chipv{display:inline-flex;gap:3px;align-items:center;border:1px solid var(--line);border-radius:999px;padding:2px 9px;font-size:12.5px}
 .bar .ebtn{margin-left:auto}
 
+.askbox{border:2px solid var(--c3,#d99);border-radius:10px;padding:10px;margin:0 0 8px;display:grid;gap:8px;font-size:13px}.danger{color:#a33 !important;border-color:#c88 !important}.one .row2{flex-wrap:wrap;gap:4px 10px}
+
 </style>
 </head>
 <body>
@@ -1694,6 +1696,13 @@ function dateIn(t, tk) {
   else { const mm = +(m[4] || m[6] || m[8]), dd = +(m[5] || m[7] || m[9]); if (mm < 1 || mm > 12 || dd < 1 || dd > 31) return null; d = new Date(tk.getFullYear(), mm - 1, dd); if (d - tk > 2 * 864e5) d.setFullYear(d.getFullYear() - 1); }
   return (!d || isNaN(d) || d - tk > 2 * 864e5 || tk - d > 400 * 864e5) ? null : d;
 }
+const DGOOD = /결제|승인|거래|이용|사용|주문\s*일|구매\s*일|일시|출금|이체/, DBAD = /배송|도착|수령|수취|확정|예정|적립|만료|유효|출고|발송|반품|교환|까지|기한|납부|소멸|입금|환불|취소\s*일/;
+function dateScore(l, L) {
+  const only = l.t.replace(/[\d.\-/:년월일()\s월화수목금토요오전후]/g, '').length < 2;
+  const ctx = [l, ...L.filter(k => k !== l && k.y != null && l.y != null && sameRowL(k, l, .8)), ...(only ? L.filter(k => k.i === l.i - 1) : [])].map(k => k.t).join(' ');
+  return (DGOOD.test(ctx) ? 3 : 0) - (DBAD.test(l.t) ? 6 : DBAD.test(ctx) ? 4 : 0);
+}
+function payDate(Ls, L, tk) { let b = null; Ls.forEach(l => { const d = dateIn(l.t, tk); if (!d) return; const sc = dateScore(l, L); if (sc >= 0 && (!b || sc > b.sc)) b = { d, sc }; }); return b ? b.d : null; }
 const isName = t => (t.match(/[가-힣A-Za-z]/g) || []).length >= 2 && !STATUS.test(t.replace(/\s+/g, ' ').trim()) && !STATW.test(t) && !/\d{5,}|\d[,.]\d{3}|\d원/.test(t) && !/^\d{1,2}:\d{2}/.test(t) && t.length <= 60;
 const STATW = /^(배송|결제|구매\s*확정|주문|취소|환불|반품|교환|상품|발송|픽업|수령|입금)\s*(준비\s*중|완료|확정|중|대기|요청|접수|예정|확인)/;
 const NPAY = /(\d{1,2})\s*\.\s*(\d{1,2})\s*\.?\s*(\d{1,2})\s*[:;]\s*(\d{2})\s*결제/;
@@ -1742,7 +1751,7 @@ function readSigned(L, W, H, tk) {
   const used = new Set(C.map(c => c.l.i));
   const heads = L.filter(l => !used.has(l.i) && l.y != null).map(l => {
     const m = l.t.match(/^(\d{1,2})\s*일\s*[월화수목금토일]요일/); if (m) { let d = new Date(tk.getFullYear(), tk.getMonth(), +m[1]); if (d - tk > 864e5) d = new Date(tk.getFullYear(), tk.getMonth() - 1, +m[1]); return { y: l.y, d }; }
-    const d = /요일|^\d{1,2}월|^20\d{2}/.test(l.t) ? dateIn(l.t, tk) : null; return d ? { y: l.y, d } : null;
+    const d = /요일|^\d{1,2}월|^20\d{2}/.test(l.t) && !DBAD.test(l.t) ? dateIn(l.t, tk) : null; return d ? { y: l.y, d } : null;
   }).filter(Boolean);
   const rows = [];
   C.forEach((c, ci) => {
@@ -1806,12 +1815,12 @@ function readShot(o, taken) {
   }
   if (rowsL.length) {
     const used = new Set(rowsL.map(c => c.l.i)), gaps = rowsL.slice(1).map((c, i) => c.l.y - rowsL[i].l.y).sort((a, b) => a - b), gap = gaps[Math.floor(gaps.length / 2)] || H * .1;
-    const heads = L.filter(l => !used.has(l.i) && dateIn(l.t, tk)).map(l => ({ y: l.y || 0, d: dateIn(l.t, tk) }));
+    const heads = L.filter(l => !used.has(l.i) && dateIn(l.t, tk) && dateScore(l, L) >= 0).map(l => ({ y: l.y || 0, d: dateIn(l.t, tk) }));
     const rows = rowsL.map(c => {
       const cy = c.l.y + c.l.h / 2, band = L.filter(k => !used.has(k.i) && k.y != null && Math.abs(k.y + k.h / 2 - cy) < gap * .5);
       const names = band.filter(k => isName(k.t) && !GENERIC.test(k.t)), left = band.filter(k => isName(k.t) && sameRow(k, c.l) && k.x < c.l.x).sort((a, b) => a.x - b.x), above = names.filter(k => k.y < c.l.y).sort((a, b) => b.y - a.y), below = names.filter(k => k.y > c.l.y).sort((a, b) => a.y - b.y);
       const nm = left[0] || above[0] || below[0];
-      let d = dateIn(c.l.t, tk); band.forEach(k => { d = d || dateIn(k.t, tk); });
+      let d = dateIn(c.l.t, tk) || payDate(band, L, tk);
       if (!d) { const h = heads.filter(x => x.y <= c.l.y + c.l.h).sort((a, b) => b.y - a.y)[0]; d = h ? h.d : null; }
       const cancel = band.some(k => /취소|환불/.test(k.t));
       const ys = [c.l, ...(nm ? [nm] : [])], y0 = Math.min(...ys.map(k => k.y)), y1 = Math.max(...ys.map(k => k.y + k.h));
@@ -1825,7 +1834,7 @@ function readShot(o, taken) {
   const lab = /^(가맹점명?|상호명?|받는\s*(분|곳|사람)|상품명|주문\s*상품|사용처|이용처|가게|매장명?|판매자)\s*[:：]?\s*/;
   for (let i = 0; i < L.length && !item; i++) { if (lab.test(L[i].t)) { const rest = L[i].t.replace(lab, '').trim(); item = rest || (L[i + 1] ? L[i + 1].t : ''); } }
   if (!item) { const c = L.filter(l => (l.y == null || l.y < H * .5) && isName(l.t) && !GENERIC.test(l.t)); item = c.length ? c.sort((a, b) => (b.h || 0) - (a.h || 0))[0].t : ''; }
-  let d = null; L.forEach(l => { d = d || dateIn(l.t, tk); }); d = d || tk;
+  let d = payDate(L, L, tk) || tk;
   const refund = /취소|환불/.test(all);
   if (refund) low = true;
   const why = !top ? '금액을 못 찾았어요. 직접 적어 주세요.' : refund ? '취소·환불 화면 같아요. 지출이 아니면 ‘이건 지출 아니야’를 눌러요.' : top.kw >= 8 ? `‘${esc(top.line.slice(0, 18))}’ 옆 숫자를 골랐어요.` : '자신이 없어요. 아래 후보에서 골라 주세요.';
@@ -1837,7 +1846,7 @@ function guessTwo(item) {
   for (const [r, c] of K) if (r.test(item || '')) return D.set.cats.includes(c) ? c : null;
   return null;
 }
-const READV = 3, RAW = {};
+const READV = 4, RAW = {};
 function startOne() { QUEUE = firstLeft().map(p => p.id); QI = 0; S.view = QUEUE.length ? 'one' : 'home'; }
 function ensureRead(id) {
   if (!id) return;
@@ -1880,7 +1889,7 @@ function one() {
   </div>` : `<div class="read"><span class="why">${IC('look')} 캡처 글자를 읽는 중…</span></div>`}
   <div class="pick3 pan">${K3.map(k => `<button class="${ONE[k][2]} press" data-one="${k}" ${r ? '' : 'disabled'}><span class="e">${ONE[k][0]}</span>${ONE[k][1]}<small>${ONEDS[k]}</small></button>`).join('')}</div>
   <button class="notpay press" data-act="notpay" ${r ? '' : 'disabled'}>✕ 이건 지출 아니야</button>
-  <div class="row2"><button class="skip" data-act="later">나중에 볼게요</button><button class="skip" data-act="addrow" ${r ? '' : 'disabled'}>이 사진에 한 건 더</button><button class="skip" data-act="rawcopy">읽은 글자 복사</button>${R && R.filter(x => !x.st).length > 1 ? `<button class="skip" data-act="skipall">남은 건 모두 지출 아님</button>` : ''}</div></div>`;
+  <div class="row2"><button class="skip" data-act="later">나중에 볼게요</button><button class="skip" data-act="addrow" ${r ? '' : 'disabled'}>이 사진에 한 건 더</button><button class="skip" data-act="reread">이 사진 다시 읽기</button><button class="skip" data-act="rawcopy">읽은 글자 복사</button>${R && R.filter(x => !x.st).length > 1 ? `<button class="skip" data-act="skipall">남은 건 모두 지출 아님</button>` : ''}</div></div>`;
 }
 function focusRow() {
   const box = document.getElementById('shotbox'), img = document.getElementById('shot'), r = S.view === 'one' ? curRow() : null;
@@ -1974,6 +1983,10 @@ function opt() {
     <button class="pill press" data-act="incsave">수입 저장</button><p class="tip">${CM}은 ${PS}부터 ${PE}까지예요. 월급날에 받은 월급은 다음 달 돈으로 쳐요.</p>`)}
   ${sec('2차 용도(세부 분야)', `<div class="ochips">${D.set.cats.map(t => `<span class="chipv">${IC(CATIC[t] || 'tag')}${esc(t)}</span>`).join('')}</div><button class="pill press" data-act="cats">용도 편집하기</button>`)}
   ${sec('예시 기록', `<div class="ochips"><button data-act="demo" aria-pressed="${!!D.demo}">${D.demo ? '예시 끄기' : '예시 기록으로 미리 보기'}</button></div><p class="tip">예시는 내 기록과 섞이지 않아요.</p>`)}
+  ${sec('다시 하기', `${S.ask ? `<div class="askbox"><b>${{ redo1: '기록에 안 넣은 캡처(지출 아님·건너뜀)를 새 사진처럼 다시 확인할까요?', redo2: `캡처로 넣은 기록 ${D.items.filter(x => x.pid).length}건을 지우고 모든 캡처를 처음부터 다시 확인할까요?`, reset: '기록·수입·꾸민 화면·용도까지 전부 지우고 처음 상태로 돌릴까요? 되돌릴 수 없어요.' }[S.ask]}</b><div class="ochips"><button data-act="askyes" class="danger">네, 할게요</button><button data-act="askno">아니요</button></div></div>` : ''}
+    <button class="pill press" data-act="redo1">캡처 다시 확인하기 (기록은 두기)</button>
+    <button class="pill press" data-act="redo2">캡처 다시 확인하기 (기록 지우고 처음부터)</button><p class="tip">읽는 규칙이 바뀌었을 때 눌러요. 직접 적은 기록과 캡처 사진은 지워지지 않아요.</p>
+    <button class="pill press danger" data-act="reset">전체 리셋</button><p class="tip">먼저 아래 백업에서 ‘기록 전부 복사하기’를 해 두면 되살릴 수 있어요.</p>`)}
   ${sec('백업', `<button class="pill press" data-act="bcopy">기록 전부 복사하기</button><p class="tip">복사한 글을 메모나 카톡 나에게 보내기에 붙여 두면 돼요. 되살릴 땐 아래에 붙여 넣어요.</p><textarea id="o-rest" placeholder="여기에 백업 글 붙여 넣기"></textarea><button class="pill" data-act="brest">되살리기</button>`)}
   <p class="tip ver">캡처 가계부 1차</p></div>`;
 }
@@ -2049,6 +2062,17 @@ document.addEventListener('click', e => {
   if (a === 'add') return go('add');
   if (a === 'demo') { D.demo = !D.demo; save(); toast(D.demo ? '예시 기록이에요. 옵션에서 끌 수 있어요' : '내 기록으로 돌아왔어요'); return draw(); }
   if (a === 'later') { const id = QUEUE.splice(QI, 1)[0]; QUEUE.push(id); if (QUEUE.slice(QI).every(x => x === id)) S.view = 'home'; save(); return draw(); }
+  if (a === 'reread') { const id = QUEUE[QI], c = capOf(id); if (c.read && c.read.rows.some(r => r.st === 'done')) { const n = D.items.length; D.items = D.items.filter(x => x.pid !== id); if (n !== D.items.length) toast('이 사진에서 넣은 기록은 지우고 다시 읽어요'); } delete c.read; c.busy = 0; save(); return draw(); }
+  if (a === 'redo1') { S.ask = S.ask === 'redo1' ? null : 'redo1'; return draw(); }
+  if (a === 'redo2') { S.ask = S.ask === 'redo2' ? null : 'redo2'; return draw(); }
+  if (a === 'reset') { S.ask = S.ask === 'reset' ? null : 'reset'; return draw(); }
+  if (a === 'askno') { S.ask = null; return draw(); }
+  if (a === 'askyes') {
+    const k = S.ask; S.ask = null; Object.keys(IMG).forEach(x => delete IMG[x]);
+    if (k === 'redo1') { const keep = new Set(D.items.map(x => String(x.pid))); Object.keys(D.caps).forEach(x => { if (!keep.has(x)) delete D.caps[x]; }); save(); scan(); toast('기록에 안 넣은 캡처를 다시 확인해요'); return go('home'); }
+    if (k === 'redo2') { D.items = D.items.filter(x => !x.pid); D.caps = {}; save(); scan(); toast('캡처 기록을 지웠어요. 처음부터 다시 확인해요'); return go('home'); }
+    if (k === 'reset') { const fo = D.set.folder; Object.keys(D).forEach(x => delete D[x]); defaults(); D.set.folder = fo; save(); recompute(); applyLook(); scan(); toast('처음 상태로 돌렸어요'); return go('home'); }
+  }
   if (a === 'rawcopy') { const id = QUEUE[QI]; try { Android.copy(RAW[id] || JSON.stringify(capOf(id).read || {})); } catch (_) { } return toast('복사했어요. 채팅에 붙여 넣어 주세요'); }
   if (a === 'notpay') { const r = curRow(); if (r) { r.st = 'skip'; save(); toast('지출이 아니라서 뺐어요'); } return draw(); }
   if (a === 'skipall') { const R0 = capOf(QUEUE[QI]).read; if (R0) R0.rows.forEach(r => { if (!r.st) r.st = 'skip'; }); save(); return draw(); }
