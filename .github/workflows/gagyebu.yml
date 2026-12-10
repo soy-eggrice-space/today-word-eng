@@ -1,0 +1,62 @@
+name: 캡처 가계부 APK 만들기
+
+on:
+  push:
+    branches: [ main, claude/gagyebu-apk ]
+    paths:
+      - 'gagyebu/**'
+      - '.github/workflows/gagyebu.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: 서명키 풀기
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_PASSWORD" ]; then
+            echo "::error::KEYSTORE_PASSWORD 시크릿이 없어요."
+            exit 1
+          fi
+          openssl enc -d -aes-256-cbc -pbkdf2 -in keys/today.keystore.enc -out gagyebu/app/today.keystore -pass env:KEYSTORE_PASSWORD
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: 안드로이드 SDK 확인
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: 정리
+        run: |
+          npm install --silent --prefix /tmp/strip acorn@8
+          find gagyebu/app/src/main/assets -maxdepth 2 -type f \( -name '*.js' -o -name '*.css' -o -name '*.html' \) -print0 | NODE_PATH=/tmp/strip/node_modules xargs -0 node tools/strip.js
+      - name: APK 빌드
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: gradle -p gagyebu assembleRelease --no-daemon --stacktrace
+      - name: 서명 확인
+        run: |
+          rm -f gagyebu/app/today.keystore
+          cp gagyebu/app/build/outputs/apk/release/app-release.apk gagyebu.apk
+          AS=$(ls -d $ANDROID_HOME/build-tools/*/ | sort -V | tail -1)apksigner
+          "$AS" verify --print-certs gagyebu.apk | grep -i "SHA-256"
+      - name: 릴리스에 올리기 (항상 같은 주소)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete gagyebu --repo "${{ github.repository }}" --yes --cleanup-tag || true
+          sleep 3
+          gh release create gagyebu gagyebu.apk \
+            --repo "${{ github.repository }}" \
+            --target "${{ github.sha }}" \
+            --latest=false \
+            --title "캡처 가계부 v1.0.${{ github.run_number }}" \
+            --notes "gagyebu.apk 를 눌러 내려받아 설치하세요. (안드로이드 휴대폰) · 기록은 휴대폰에 저장되고, 다음 버전도 지금 깔린 앱 위에 그대로 설치하면 기록이 유지돼요. 처음 열 때 사진 권한은 모두 허용으로 해 주세요."

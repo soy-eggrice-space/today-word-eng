@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- 빵집 영수증 한 장 -->
+    <path android:fillColor="#FFFFFF" android:strokeColor="#4E4036" android:strokeWidth="2.5"
+        android:pathData="M36,28 L72,28 L72,78 L68,75 L64,78 L60,75 L56,78 L52,75 L48,78 L44,75 L40,78 L36,75 Z" />
+    <path android:fillColor="#B9D6B4" android:pathData="M41,36h12v6h-12z" />
+    <path android:fillColor="#EED7A0" android:pathData="M41,46h20v6h-20z" />
+    <path android:fillColor="#E9B4A2" android:pathData="M41,56h8v6h-8z" />
+    <path android:strokeColor="#8F7E6E" android:strokeWidth="2" android:strokeLineCap="round"
+        android:pathData="M41,68 L67,68" />
+</vector>
